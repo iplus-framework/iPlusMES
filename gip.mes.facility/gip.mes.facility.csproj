@@ -66,6 +66,7 @@
     <Compile Include="Manager\ACFacilityOEEManager.cs" />
     <Compile Include="Manager\FacilityManagerMaterialPreparation.cs" />
     <Compile Include="Manager\MRPPlanningManager.cs" />
+    <Compile Include="Manager\MRPPlanningManager_Workflow.cs" />
     <Compile Include="Manager\RemoteFacilityBroadcaster.cs" />
     <Compile Include="Manager\RemoteFacilityManagerInfo.cs" />
     <Compile Include="Manager\RemoteFMHelper.cs" />
