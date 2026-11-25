@@ -33,7 +33,7 @@ namespace gip.bso.manufacturing
             MaterialName = pickingPos.Material.MaterialName1;
             MaterialNo = pickingPos.Material.MaterialNo;
             IsLotManaged = pickingPos.Material.IsLotManaged;
-            UnitName = pickingPos.Material?.BaseMDUnit?.MDUnitName;
+            UnitName = GetUnitDisplayName(pickingPos.Material?.BaseMDUnit);
             Sequence = pickingPos.Sequence;
 
             MaterialUnitList = PosRelation?.SourceProdOrderPartslistPos?.Material.MaterialUnit_Material.OrderBy(c => c.ToMDUnit != null ? c.ToMDUnit.SortIndex : 0).ToArray();
@@ -69,7 +69,7 @@ namespace gip.bso.manufacturing
                     MaterialNo = _PosRelation.SourceProdOrderPartslistPos?.Material?.MaterialNo;
                     IsLotManaged = _PosRelation.SourceProdOrderPartslistPos != null && _PosRelation.SourceProdOrderPartslistPos.Material != null ?
                                    _PosRelation.SourceProdOrderPartslistPos.Material.IsLotManaged : false;
-                    UnitName = _PosRelation.SourceProdOrderPartslistPos?.Material?.BaseMDUnit?.MDUnitName;
+                    UnitName = GetUnitDisplayName(_PosRelation.SourceProdOrderPartslistPos?.Material?.BaseMDUnit);
 
                     if (_PosRelation.MDProdOrderPartslistPosState.MDProdOrderPartslistPosStateIndex == (short)VD.MDProdOrderPartslistPosState.ProdOrderPartslistPosStates.Completed ||
                         _PosRelation.MDProdOrderPartslistPosState.MDProdOrderPartslistPosStateIndex == (short)VD.MDProdOrderPartslistPosState.ProdOrderPartslistPosStates.Cancelled)
@@ -227,6 +227,13 @@ namespace gip.bso.manufacturing
                 _UnitName = value;
                 OnPropertyChanged();
             }
+        }
+
+        private static string GetUnitDisplayName(VD.MDUnit unit)
+        {
+            if (unit == null)
+                return null;
+            return !string.IsNullOrEmpty(unit.Symbol) ? unit.Symbol : unit.ISOCode;
         }
 
         private double _TargetQtyInUnits;
