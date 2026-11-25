@@ -1399,19 +1399,35 @@ namespace gip.bso.manufacturing
 
             List<ProdOrderPartslistPos> list = new List<ProdOrderPartslistPos>();
 
-            Material material = DatabaseApp.Material.FirstOrDefault(c => c.MaterialNo == materialNo);
-            if (material != null && prodOrderPartslistOverviews != null)
+            if (prodOrderPartslistOverviews != null && prodOrderPartslistOverviews.Any() && !string.IsNullOrEmpty(materialNo))
             {
-                Guid[] plIds = prodOrderPartslistOverviews.Select(c => c.ProdOrderPartslist.ProdOrderPartslistID).ToArray();
+                // Resolve MaterialID once (scalar query) so the positions query can filter on the FK column
+                // instead of joining Material in the WHERE clause.
+                Guid materialID = DatabaseApp.Material
+                    .Where(c => c.MaterialNo == materialNo)
+                    .Select(c => c.MaterialID)
+                    .FirstOrDefault();
 
-                list =
-                    DatabaseApp
-                    .ProdOrderPartslistPos
-                    .Include("ProdOrderPartslist")
-                    .Include("ProdOrderPartslist.Partslist")
-                    .Include("ProdOrderPartslist.ProdOrder")
-                    .Where(c => plIds.Contains(c.ProdOrderPartslistID) && c.MaterialPosTypeIndex == (short)GlobalApp.MaterialPosTypes.OutwardRoot && c.Material.MaterialNo == materialNo)
-                    .ToList();
+                if (materialID != Guid.Empty)
+                {
+                    Guid[] plIds = prodOrderPartslistOverviews
+                        .Where(c => c.ProdOrderPartslist != null)
+                        .Select(c => c.ProdOrderPartslist.ProdOrderPartslistID)
+                        .Distinct()
+                        .ToArray();
+
+                    // Execute in chunks: SQL Server allows max ~2100 parameters, so a large plIds array
+                    // would fail at runtime. 500 per batch keeps the IN clause safely below that limit.
+                    const int idChunkSize = 500;
+                    for (int i = 0; i < plIds.Length; i += idChunkSize)
+                    {
+                        Guid[] plIdChunk = plIds.Skip(i).Take(idChunkSize).ToArray();
+                        list.AddRange(
+                            s_cQry_OrderPositionsForInput(DatabaseApp, materialID)
+                                .Where(c => plIdChunk.Contains(c.ProdOrderPartslistID))
+                                .ToList());
+                    }
+                }
             }
 
             if (list.Any())
@@ -1672,14 +1688,14 @@ namespace gip.bso.manufacturing
 
         private List<InputOverview> DoFilterFacilityInputs(string facilityNo)
         {
-            if(_InputListFull == null)
+            if (_InputListFull == null)
                 return null;
 
-            return 
+            return
                 _InputListFull
-                .Where(c=>
+                .Where(c =>
                     c.GroupedPos
-                    .Where(x=>
+                    .Where(x =>
                         string.IsNullOrEmpty(facilityNo)
                         || x
                             .ProdOrderPartslistPosRelation_SourceProdOrderPartslistPos
@@ -1938,6 +1954,23 @@ namespace gip.bso.manufacturing
                .OrderBy(c => c.MaterialNo)
        );
 
+        protected static readonly Func<DatabaseApp, Guid, IQueryable<ProdOrderPartslistPos>> s_cQry_OrderPositionsForInput =
+        CompiledQuery.Compile<DatabaseApp, Guid, IQueryable<ProdOrderPartslistPos>>(
+            (ctx, materialID) =>
+                ctx
+                .ProdOrderPartslistPos
+
+                .Include("ProdOrderPartslist")
+                .Include("ProdOrderPartslist.Partslist")
+                .Include("ProdOrderPartslist.ProdOrder")
+                .Include("Material")
+
+                .Where(c =>
+                    c.MaterialID == materialID
+                    && c.MaterialPosTypeIndex == (short)GlobalApp.MaterialPosTypes.OutwardRoot
+                )
+        );
+
         protected static readonly Func<DatabaseApp, DateTime?, DateTime?, DateTime?, DateTime?, string, string, string, bool, IQueryable<ProdOrderPartslistPos>> s_cQry_FinalInput =
        CompiledQuery.Compile<DatabaseApp, DateTime?, DateTime?, DateTime?, DateTime?, string, string, string, bool, IQueryable<ProdOrderPartslistPos>>(
            (ctx, filterProdStartDate, filterProdEndDate, filterStartBookingDate, filterEndBookingDate, filterProgramNo, filterMaterialNo, filterDepartmentName, calculateStatistics) =>
@@ -2015,7 +2048,7 @@ namespace gip.bso.manufacturing
                     result = IsEnabledFilterFacilityInputs();
                     return true;
                 case nameof(FilterFacilityFinalInputs):
-                        FilterFacilityFinalInputs();
+                    FilterFacilityFinalInputs();
                     return true;
                 case nameof(IsEnabledFilterFacilityFinalInputs):
                     result = IsEnabledFilterFacilityFinalInputs();
