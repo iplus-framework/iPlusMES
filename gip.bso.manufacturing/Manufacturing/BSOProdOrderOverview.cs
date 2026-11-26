@@ -723,92 +723,6 @@ namespace gip.bso.manufacturing
             return items;
         }
 
-        private List<InputOverview> LoadInputList1(List<ProdOrderPartslistOverview> overviewPl, string filterFacilityNo, bool calculateStatistics)
-        {
-            List<InputOverview> items = new List<InputOverview>();
-
-            foreach (ProdOrderPartslistOverview pl in overviewPl)
-            {
-                List<InputOverview> tempItems =
-                    pl
-                    .ProdOrderPartslist
-                    .ProdOrderPartslistPos_ProdOrderPartslist
-                    .Where(c =>
-                     c.MaterialPosTypeIndex == (short)GlobalApp.MaterialPosTypes.OutwardRoot
-                        && (
-                                string.IsNullOrEmpty(filterFacilityNo)
-                                || c
-                                    .ProdOrderPartslistPosRelation_SourceProdOrderPartslistPos
-                                    .SelectMany(x => x.FacilityBooking_ProdOrderPartslistPosRelation)
-                                    .Where(x =>
-                                                    x.OutwardFacility != null
-                                                    && (
-                                                            x.OutwardFacility.FacilityNo == filterFacilityNo
-                                                            || (x.OutwardFacility.Facility1_ParentFacility != null && x.OutwardFacility.Facility1_ParentFacility.FacilityNo == filterFacilityNo)
-                                                        )
-                                            ).Any()
-                    )).GroupBy(c => new { c.Material.MaterialNo, c.Material.MaterialName1 })
-
-                   .Select(c => new InputOverview()
-                   {
-                       // General
-                       MaterialNo = c.Key.MaterialNo,
-                       MaterialName = c.Key.MaterialName1,
-                       MDUnitName = c.Where(x => x.Material.BaseMDUnit != null).Select(x => x.Material.BaseMDUnit.TechnicalSymbol).DefaultIfEmpty().FirstOrDefault(),
-
-                       // Quantites
-                       PlannedQuantityUOM = calculateStatistics ? 0 :
-                                       c.Select(x => x.TargetQuantityUOM)
-                                       .DefaultIfEmpty()
-                                       .Sum(),
-
-                       TargetQuantityUOM =
-                                       c.SelectMany(x => x.ProdOrderPartslistPosRelation_SourceProdOrderPartslistPos)
-                                       .Where(x => x.TargetProdOrderPartslistPos.MaterialPosTypeIndex == (short)GlobalApp.MaterialPosTypes.InwardPartIntern)
-                                       .Select(x => x.TargetQuantityUOM)
-                                       .DefaultIfEmpty()
-                                       .Sum(),
-
-                       // Output
-                       ActualQuantityUOM = calculateStatistics ? 0 :
-                                        c.SelectMany(x => x.ProdOrderPartslistPosRelation_SourceProdOrderPartslistPos)
-                                        .SelectMany(x => x.FacilityBooking_ProdOrderPartslistPosRelation)
-                                        .Select(x => x.OutwardQuantity)
-                                        .DefaultIfEmpty()
-                                        .Sum(),
-
-                       ZeroPostingQuantityUOM = c.SelectMany(x => x.ProdOrderPartslistPosRelation_SourceProdOrderPartslistPos)
-                                        .SelectMany(x => x.FacilityBooking_ProdOrderPartslistPosRelation)
-                                        .Where(x => x.OutwardFacilityCharge != null)
-                                        .Select(x => x.OutwardFacilityCharge)
-                                        .SelectMany(x => x.FacilityBooking_InwardFacilityCharge)
-                                        .Where(x => x.FacilityBookingTypeIndex == (short)GlobalApp.FacilityBookingType.ZeroStock_FacilityCharge)
-                                        .SelectMany(x => x.FacilityBookingCharge_FacilityBooking)
-                                        .Select(x => new { x.FacilityBookingChargeID, x.InwardQuantityUOM, x.OutwardQuantityUOM })
-                                        .Distinct()
-                                        .Select(x => x.InwardQuantityUOM - x.OutwardQuantityUOM)
-                                        .DefaultIfEmpty()
-                                        .Sum(),
-                       GroupedPos = c.Where(x => calculateStatistics)
-
-
-                   })
-                   .OrderBy(c => c.MaterialNo)
-                   .ToList();
-
-                items.AddRange(tempItems);
-            }
-
-            foreach (InputOverview item in items)
-            {
-                if (CalculateStatistics)
-                    item.CalculateStatistics();
-                item.CalculateDiff();
-            }
-            return items;
-        }
-
-
         #endregion
 
         #endregion
@@ -1352,10 +1266,15 @@ namespace gip.bso.manufacturing
             IEnumerable<Guid> prodOrders = null;
             using (DatabaseApp databaseApp = new DatabaseApp())
             {
+                // Filter aligned with the search queries (ProdOrderPartslist.StartDate, >= start / < end)
+                // instead of ProdOrder.InsertDate, so "Recalculate Statistics" targets the same
+                // orders the overview search selects for the same filter period.
                 DateTime? startProdTime = FilterStartDate;
                 DateTime? endProdTime = FilterEndDate;
                 if (startProdTime.HasValue && endProdTime.HasValue)
-                    prodOrders = databaseApp.ProdOrder.Where(c => c.InsertDate > startProdTime && c.InsertDate < endProdTime).Select(c => c.ProdOrderID).ToArray();
+                    prodOrders = databaseApp.ProdOrder
+                        .Where(c => c.ProdOrderPartslist_ProdOrder.Any(p => p.StartDate >= startProdTime && p.StartDate < endProdTime))
+                        .Select(c => c.ProdOrderID).ToArray();
                 else
                     prodOrders = databaseApp.ProdOrder.Select(c => c.ProdOrderID).ToArray();
             }
@@ -1475,14 +1394,17 @@ namespace gip.bso.manufacturing
             result.OverviewMaterial = new List<ProdOrderPartslistOverview>();
             result.InputOverview = new List<InputOverview>();
             result.FinalProductInputOverview = new List<InputOverview>();
-            result.InputOverview = new List<InputOverview>();
 
+            // O(1) lookups for the per-position loop instead of linear scans over the result lists
+            Dictionary<Guid, ProdOrderPartslistOverview> plOverviewByPartslistID = new Dictionary<Guid, ProdOrderPartslistOverview>();
+            Dictionary<string, InputOverview> finalInputByKey = new Dictionary<string, InputOverview>();
+            Dictionary<string, InputOverview> inputByMaterialNo = new Dictionary<string, InputOverview>();
 
             foreach (ProdOrderPartslistPos pos in query)
             {
-                AddFinalInput(result, pos);
-                AddInput(result, pos);
-                AddProdOrderPartslistOverview(result, pos);
+                AddFinalInput(result, pos, finalInputByKey);
+                AddInput(result, pos, inputByMaterialNo);
+                AddProdOrderPartslistOverview(result, pos, plOverviewByPartslistID);
             }
 
 
@@ -1540,15 +1462,11 @@ namespace gip.bso.manufacturing
             return result;
         }
 
-        private void AddProdOrderPartslistOverview(BSOProdOrderOverview_SearchResult result, ProdOrderPartslistPos pos)
+        private void AddProdOrderPartslistOverview(BSOProdOrderOverview_SearchResult result, ProdOrderPartslistPos pos, Dictionary<Guid, ProdOrderPartslistOverview> plOverviewByPartslistID)
         {
             // OverviewProdOrderPartslist
-            ProdOrderPartslistOverview plOverview =
-                result
-                .OverviewProdOrderPartslist
-                .Where(c => c.ProdOrderPartslist.ProdOrderPartslistID == pos.ProdOrderPartslistID)
-                .FirstOrDefault();
-            if (plOverview == null)
+            ProdOrderPartslistOverview plOverview;
+            if (!plOverviewByPartslistID.TryGetValue(pos.ProdOrderPartslistID, out plOverview))
             {
                 plOverview = new ProdOrderPartslistOverview();
                 plOverview.ProdOrderPartslist = pos.ProdOrderPartslist;
@@ -1593,24 +1511,19 @@ namespace gip.bso.manufacturing
                     plOverview.CalculateStatistics();
 
                 result.OverviewProdOrderPartslist.Add(plOverview);
+                plOverviewByPartslistID[pos.ProdOrderPartslistID] = plOverview;
             }
         }
 
-        private void AddFinalInput(BSOProdOrderOverview_SearchResult result, ProdOrderPartslistPos pos)
+        private void AddFinalInput(BSOProdOrderOverview_SearchResult result, ProdOrderPartslistPos pos, Dictionary<string, InputOverview> finalInputByKey)
         {
             string finalMaterialNo = pos.FinalProdOrderPartslist.Partslist.Material.MaterialNo;
             string finalMaterialName = pos.FinalProdOrderPartslist.Partslist.Material.MaterialName1;
-            // FinalProductInputOverview
-            InputOverview tmpOverview =
-                result
-                .FinalProductInputOverview
-                .Where(c =>
-                    c.FinalProductMaterialNo == finalMaterialNo
-                    && c.MaterialNo == pos.Material.MaterialNo
-                )
-                .FirstOrDefault();
 
-            if (tmpOverview == null)
+            // FinalProductInputOverview
+            string key = finalMaterialNo + "|" + pos.Material.MaterialNo;
+            InputOverview tmpOverview;
+            if (!finalInputByKey.TryGetValue(key, out tmpOverview))
             {
                 tmpOverview = new InputOverview()
                 {
@@ -1622,22 +1535,16 @@ namespace gip.bso.manufacturing
                     MDUnitName = pos.MDUnit != null ? pos.MDUnit.TechnicalSymbol : pos.Material.BaseMDUnit.TechnicalSymbol
                 };
                 result.FinalProductInputOverview.Add(tmpOverview);
+                finalInputByKey[key] = tmpOverview;
             }
             InputOverviewProcessPos(pos, tmpOverview);
         }
 
-        private void AddInput(BSOProdOrderOverview_SearchResult result, ProdOrderPartslistPos pos)
+        private void AddInput(BSOProdOrderOverview_SearchResult result, ProdOrderPartslistPos pos, Dictionary<string, InputOverview> inputByMaterialNo)
         {
-            // FinalProductInputOverview
-            InputOverview tmpOverview =
-                result
-                .InputOverview
-                .Where(c =>
-                     c.MaterialNo == pos.Material.MaterialNo
-                )
-                .FirstOrDefault();
-
-            if (tmpOverview == null)
+            // InputOverview
+            InputOverview tmpOverview;
+            if (!inputByMaterialNo.TryGetValue(pos.Material.MaterialNo, out tmpOverview))
             {
                 tmpOverview = new InputOverview()
                 {
@@ -1647,6 +1554,7 @@ namespace gip.bso.manufacturing
                     MDUnitName = pos.MDUnit != null ? pos.MDUnit.TechnicalSymbol : pos.Material.BaseMDUnit.TechnicalSymbol
                 };
                 result.InputOverview.Add(tmpOverview);
+                inputByMaterialNo[pos.Material.MaterialNo] = tmpOverview;
             }
             InputOverviewProcessPos(pos, tmpOverview);
         }
@@ -1686,13 +1594,11 @@ namespace gip.bso.manufacturing
                             .Sum();
         }
 
-        private List<InputOverview> DoFilterFacilityInputs(string facilityNo)
+        // Common facility filter for both input lists (Input and FinalInput)
+        private List<InputOverview> FilterFacilityInputsCommon(List<InputOverview> source, string facilityNo)
         {
-            if (_InputListFull == null)
-                return null;
-
             return
-                _InputListFull
+                source
                 .Where(c =>
                     c.GroupedPos
                     .Where(x =>
@@ -1710,6 +1616,14 @@ namespace gip.bso.manufacturing
                                 )
                     .Any())
                 .ToList();
+        }
+
+        private List<InputOverview> DoFilterFacilityInputs(string facilityNo)
+        {
+            if (_InputListFull == null)
+                return null;
+
+            return FilterFacilityInputsCommon(_InputListFull, facilityNo);
         }
 
         private List<InputOverview> DoFilterFacilityFinalInputs(string facilityNo)
@@ -1717,57 +1631,26 @@ namespace gip.bso.manufacturing
             if (_FinalInputListFull == null)
                 return null;
 
-            return
-                _FinalInputListFull
-                .Where(c =>
-                    c.GroupedPos
-                    .Where(x =>
-                        string.IsNullOrEmpty(facilityNo)
-                        || x
-                            .ProdOrderPartslistPosRelation_SourceProdOrderPartslistPos
-                            .SelectMany(y => y.FacilityBooking_ProdOrderPartslistPosRelation)
-                            .Where(y =>
-                                            y.OutwardFacility != null
-                                            && (
-                                                    y.OutwardFacility.FacilityNo == facilityNo
-                                                    || (y.OutwardFacility.Facility1_ParentFacility != null && y.OutwardFacility.Facility1_ParentFacility.FacilityNo == facilityNo)
-                                                )
-                                    ).Any()
-                                )
-                    .Any())
-                .ToList();
+            return FilterFacilityInputsCommon(_FinalInputListFull, facilityNo);
         }
 
         #endregion
 
         #region Precompiled Queries (ProdOrderPartslistiOverview)
 
-
-        public static readonly Func<ProdOrderPartslist, DateTime?, DateTime?, DateTime?, DateTime?, string, string, string, bool> s_cQry_ProdOrderPartslistOverview_Query = (c, filterProdStartDate, filterProdEndDate, filterStartBookingDate, filterEndBookingDate, filterProgramNo, filterMaterialNo, filterDepartmentName) =>
-        {
-            return
-             (filterProdStartDate == null || c.StartDate >= filterProdStartDate)
-                    && (filterProdEndDate == null || c.StartDate < filterProdEndDate)
-                    && (filterStartBookingDate == null || c.ProdOrderPartslistPos_ProdOrderPartslist.SelectMany(x => x.FacilityBooking_ProdOrderPartslistPos).Where(x => x.InsertDate >= filterStartBookingDate).Any())
-                    && (filterEndBookingDate == null || c.ProdOrderPartslistPos_ProdOrderPartslist.SelectMany(x => x.FacilityBooking_ProdOrderPartslistPos).Where(x => x.InsertDate < filterEndBookingDate).Any())
-                    && (string.IsNullOrEmpty(filterProgramNo) || c.ProdOrder.ProgramNo.Contains(filterProgramNo))
-                    && (string.IsNullOrEmpty(filterMaterialNo) || c.Partslist.Material.MaterialNo.Contains(filterMaterialNo) || c.Partslist.Material.MaterialName1.Contains(filterMaterialNo))
-                    && (string.IsNullOrEmpty(filterDepartmentName) || c.DepartmentUserName.Contains(filterDepartmentName));
-        };
-
         protected static readonly Func<DatabaseApp, DateTime?, DateTime?, DateTime?, DateTime?, string, string, string, IQueryable<ProdOrderPartslistOverview>> s_cQry_ProdOrderPartslistOverview =
         CompiledQuery.Compile<DatabaseApp, DateTime?, DateTime?, DateTime?, DateTime?, string, string, string, IQueryable<ProdOrderPartslistOverview>>(
             (ctx, filterProdStartDate, filterProdEndDate, filterStartBookingDate, filterEndBookingDate, filterProgramNo, filterMaterialNo, filterDepartmentName) =>
                 ctx
                 .ProdOrderPartslist
+                // Only master-data navigations are bound: the DTO projection reads ProdOrder/Partslist/
+                // Material/MDUnit and CalculateStatistics/CalculateDiff read scalar columns of the
+                // partslist entity. The position/booking/relation chains were never consumed and only
+                // multiplied the transported rows; the booking-date filters translate to EXISTS without them.
                 .Include("ProdOrder")
                 .Include("Partslist")
                 .Include("Partslist.Material")
-                .Include("ProdOrderPartslistPos_ProdOrderPartslist")
-                .Include("ProdOrderPartslistPos_ProdOrderPartslist.FacilityBooking_ProdOrderPartslistPos")
-                .Include("ProdOrderPartslistPos_ProdOrderPartslist.ProdOrderPartslistPosRelation_TargetProdOrderPartslistPos")
-                .Include("ProdOrderPartslistPos_ProdOrderPartslist.ProdOrderPartslistPosRelation_TargetProdOrderPartslistPos.FacilityBooking_ProdOrderPartslistPosRelation")
-                .Include("ProdOrderPartslistPos_ProdOrderPartslist.ProdOrderPartslistPosRelation_TargetProdOrderPartslistPos.SourceProdOrderPartslistPos")
+                .Include("Partslist.MDUnit")
 
                 .Where(c =>
                     (filterProdStartDate == null || c.StartDate >= filterProdStartDate)
@@ -1981,6 +1864,10 @@ namespace gip.bso.manufacturing
                .Include("ProdOrderPartslist.Partslist")
                .Include("ProdOrderPartslist.ProdOrder")
                .Include("ProdOrderPartslist.Partslist.Material")
+
+               // Bound by AddFinalInput / AddInput / InputOverviewProcessPos - without these
+               // the navigations lazy-load per distinct material / final partslist
+               .Include("Material")
 
                .Include("FacilityBooking_ProdOrderPartslistPos")
 

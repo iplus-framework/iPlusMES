@@ -1037,7 +1037,7 @@ namespace gip.bso.manufacturing
                             && (SelectedProdOrderBatchPlan.PlanState <= VD.GlobalApp.BatchPlanState.Created
                             || SelectedProdOrderBatchPlan.PlanState >= VD.GlobalApp.BatchPlanState.Paused)
                         )
-                        StartBatchPlan(new VD.ProdOrderBatchPlan[] { SelectedProdOrderBatchPlan });
+                        SetReadyToStart(new VD.ProdOrderBatchPlan[] { SelectedProdOrderBatchPlan });
                     else
                         Save();
                 }
@@ -3190,7 +3190,7 @@ namespace gip.bso.manufacturing
                                                                                     && (c.PlanState <= VD.GlobalApp.BatchPlanState.Created
                                                                                         || c.PlanState >= VD.GlobalApp.BatchPlanState.Paused))
                                                                          .ToArray();
-            StartBatchPlan(selectedBatches);
+            SetReadyToStart(selectedBatches);
         }
 
         public bool IsEnabledSetBatchStateReadyToStart()
@@ -3297,6 +3297,28 @@ namespace gip.bso.manufacturing
             return isBatchPlanReadyToStart;
         }
 
+
+        public virtual void SetReadyToStart(VD.ProdOrderBatchPlan[] batchPlans)
+        {
+            MsgWithDetails msgWithDetails = new MsgWithDetails();
+            foreach (VD.ProdOrderBatchPlan batchPlan in batchPlans)
+            {
+
+                bool isBatchPlanReadyToStart = IsBatchPlanReadyToStart(batchPlan, msgWithDetails);
+
+                if (isBatchPlanReadyToStart)
+                {
+                    batchPlan.PlanState = VD.GlobalApp.BatchPlanState.ReadyToStart;
+                }
+            }
+
+            if (msgWithDetails.MsgDetails.Any())
+            {
+                Messages.Msg(msgWithDetails);
+            }
+            Save();
+            OnPropertyChanged(nameof(ProdOrderBatchPlanList));
+        }
 
         public virtual void StartBatchPlan(VD.ProdOrderBatchPlan[] batchPlans)
         {
