@@ -3,6 +3,7 @@ using gip.core.datamodel;
 using gip.mes.datamodel;
 using gip.mes.facility;
 using System;
+using System.Collections.Generic;
 using System.Linq;
 
 namespace gip.bso.manufacturing
@@ -190,6 +191,180 @@ namespace gip.bso.manufacturing
             AccessPrimary.NavSearch(DatabaseApp);
             OnPropertyChanged(nameof(PlanningMRList));
             LoadPlanningDetails();
+            ResetWorkflowLists();
+        }
+
+        // ================================================================= Workflow list properties
+        // Read models for the wizard grids. Each loads on demand (getter queries via the
+        // manager read methods) and raises PropertyChanged on explicit refresh so the
+        // grids follow the current phase's data.
+
+        private List<PlanningMRItem<double>> _WorkflowMaterialList;
+        /// <summary>Step 2 grid: selectable materials with stock + open OutOrder position counts.</summary>
+        [ACPropertyInfo(999, "WorkflowMaterialList", "en{'Materials'}de{'Material'}")]
+        public List<PlanningMRItem<double>> WorkflowMaterialList
+        {
+            get
+            {
+                if (_WorkflowMaterialList == null && CurrentPlanningMR != null)
+                    _WorkflowMaterialList = PlanningMRManager.GetSelectableMaterials(DatabaseApp, CurrentPlanningMR);
+                return _WorkflowMaterialList;
+            }
+            set
+            {
+                if (_WorkflowMaterialList != value)
+                {
+                    _WorkflowMaterialList = value;
+                    OnPropertyChanged();
+                }
+            }
+        }
+
+        private List<ConsumptionModel> _WorkflowConsumptionList;
+        /// <summary>Step 3 grid: consumption estimates for CB materials.</summary>
+        [ACPropertyInfo(999, "WorkflowConsumptionList", "en{'Consumption'}de{'Verbrauch'}")]
+        public List<ConsumptionModel> WorkflowConsumptionList
+        {
+            get
+            {
+                if (_WorkflowConsumptionList == null && CurrentPlanningMR != null)
+                    _WorkflowConsumptionList = PlanningMRManager.CalculateConsumption(DatabaseApp, CurrentPlanningMR);
+                return _WorkflowConsumptionList;
+            }
+            set
+            {
+                if (_WorkflowConsumptionList != value)
+                {
+                    _WorkflowConsumptionList = value;
+                    OnPropertyChanged();
+                }
+            }
+        }
+
+        private List<PlanningMRItem<PlanningMRRequirements>> _WorkflowRequirementsList;
+        /// <summary>Step 4 grid: open demand rows for RB materials.</summary>
+        [ACPropertyInfo(999, "WorkflowRequirementsList", "en{'Requirements'}de{'Bedarf'}")]
+        public List<PlanningMRItem<PlanningMRRequirements>> WorkflowRequirementsList
+        {
+            get
+            {
+                if (_WorkflowRequirementsList == null && CurrentPlanningMR != null)
+                    _WorkflowRequirementsList = PlanningMRManager.CalculateRequirements(DatabaseApp, CurrentPlanningMR);
+                return _WorkflowRequirementsList;
+            }
+            set
+            {
+                if (_WorkflowRequirementsList != value)
+                {
+                    _WorkflowRequirementsList = value;
+                    OnPropertyChanged();
+                }
+            }
+        }
+
+        private List<PlanningMRItem<double>> _WorkflowProductionList;
+        /// <summary>Step 5 grid: materials to produce (RB cons with enabled recipe).</summary>
+        [ACPropertyInfo(999, "WorkflowProductionList", "en{'Production'}de{'Produktion'}")]
+        public List<PlanningMRItem<double>> WorkflowProductionList
+        {
+            get
+            {
+                if (_WorkflowProductionList == null && CurrentPlanningMR != null)
+                {
+                    _WorkflowProductionList = CurrentPlanningMR.PlanningMRCons_PlanningMR
+                        .Where(c => c.Material != null
+                                    && c.Material.MRPProcedureIndex == (short)MRPProcedure.RequirementBased
+                                    && c.DefaultPartslist != null
+                                    && c.DefaultPartslist.IsEnabled)
+                        .Select(c => new PlanningMRItem<double>
+                        {
+                            Material = c.Material,
+                            ConsumptionDate = c.ConsumptionDate,
+                            Item = Math.Abs(c.RequiredQuantityUOM) + c.EstimatedQuantityUOM
+                        })
+                        .ToList();
+                }
+                return _WorkflowProductionList;
+            }
+            set
+            {
+                if (_WorkflowProductionList != value)
+                {
+                    _WorkflowProductionList = value;
+                    OnPropertyChanged();
+                }
+            }
+        }
+
+        private List<PlanningMRItem<double>> _WorkflowPurchaseList;
+        /// <summary>Step 6 grid: materials to purchase (no enabled recipe).</summary>
+        [ACPropertyInfo(999, "WorkflowPurchaseList", "en{'Purchase'}de{'Bestellung'}")]
+        public List<PlanningMRItem<double>> WorkflowPurchaseList
+        {
+            get
+            {
+                if (_WorkflowPurchaseList == null && CurrentPlanningMR != null)
+                {
+                    _WorkflowPurchaseList = CurrentPlanningMR.PlanningMRCons_PlanningMR
+                        .Where(c => c.Material != null
+                                    && c.Material.MRPProcedureIndex == (short)MRPProcedure.RequirementBased
+                                    && (c.DefaultPartslist == null || !c.DefaultPartslist.IsEnabled))
+                        .Select(c => new PlanningMRItem<double>
+                        {
+                            Material = c.Material,
+                            ConsumptionDate = c.ConsumptionDate,
+                            Item = Math.Abs(c.RequiredQuantityUOM) + c.EstimatedQuantityUOM
+                        })
+                        .ToList();
+                }
+                return _WorkflowPurchaseList;
+            }
+            set
+            {
+                if (_WorkflowPurchaseList != value)
+                {
+                    _WorkflowPurchaseList = value;
+                    OnPropertyChanged();
+                }
+            }
+        }
+
+        private List<PlanningMRPos> _WorkflowTimeline;
+        /// <summary>Step 7 grid: full timeline of the planning (read-only).</summary>
+        [ACPropertyInfo(999, "WorkflowTimeline", "en{'Timeline'}de{'Zeitstrahl'}")]
+        public List<PlanningMRPos> WorkflowTimeline
+        {
+            get
+            {
+                if (_WorkflowTimeline == null && CurrentPlanningMR != null)
+                    _WorkflowTimeline = PlanningMRManager.GetTimeline(DatabaseApp, CurrentPlanningMR);
+                return _WorkflowTimeline;
+            }
+            set
+            {
+                if (_WorkflowTimeline != value)
+                {
+                    _WorkflowTimeline = value;
+                    OnPropertyChanged();
+                }
+            }
+        }
+
+        /// <summary>Resets all wizard grids so their getters re-query on next binding.</summary>
+        private void ResetWorkflowLists()
+        {
+            _WorkflowMaterialList = null;
+            _WorkflowConsumptionList = null;
+            _WorkflowRequirementsList = null;
+            _WorkflowProductionList = null;
+            _WorkflowPurchaseList = null;
+            _WorkflowTimeline = null;
+            OnPropertyChanged(nameof(WorkflowMaterialList));
+            OnPropertyChanged(nameof(WorkflowConsumptionList));
+            OnPropertyChanged(nameof(WorkflowRequirementsList));
+            OnPropertyChanged(nameof(WorkflowProductionList));
+            OnPropertyChanged(nameof(WorkflowPurchaseList));
+            OnPropertyChanged(nameof(WorkflowTimeline));
         }
     }
 }
