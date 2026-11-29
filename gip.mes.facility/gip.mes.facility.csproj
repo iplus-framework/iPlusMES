@@ -66,6 +66,7 @@
     <Compile Include="Manager\ACFacilityOEEManager.cs" />
     <Compile Include="Manager\FacilityManagerMaterialPreparation.cs" />
     <Compile Include="Manager\MRPPlanningManager.cs" />
+    <Compile Include="Manager\MRPPlanningManager_TestData.cs" />
     <Compile Include="Manager\MRPPlanningManager_Workflow.cs" />
     <Compile Include="Manager\RemoteFacilityBroadcaster.cs" />
     <Compile Include="Manager\RemoteFacilityManagerInfo.cs" />
@@ -161,7 +162,9 @@
     <Compile Include="Model\PlanningMR\ConsumptionModel.cs" />
     <Compile Include="Model\PlanningMR\MRPResult.cs" />
     <Compile Include="Model\PlanningMR\PlanningMRItem.cs" />
+    <Compile Include="Model\PlanningMR\ProcedureMaterialModel.cs" />
     <Compile Include="Model\PlanningMR\PlanningMRRequirements.cs" />
+    <Compile Include="Model\PlanningMR\SimOutOrderModel.cs" />
     <Compile Include="Model\PresenterMenuItems.cs" />
     <Compile Include="Model\ProdOrderPartslistOverview.cs" />
     <Compile Include="Model\RemotePickingInfo.cs" />
