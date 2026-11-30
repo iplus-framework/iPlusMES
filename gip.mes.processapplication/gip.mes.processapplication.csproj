@@ -85,6 +85,12 @@
     <None Include="VBControlScripts/2026-10-28 11-10_dlisak.zip">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </None>
+    <None Include="VBControlScripts/2026-11-30 09-45_dlisak.zip">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </None>
+      <None Include="VBControlScripts/2026-11-30 10-01_dlisak.zip">
+        <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+      </None>
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="ClosedXML" />
