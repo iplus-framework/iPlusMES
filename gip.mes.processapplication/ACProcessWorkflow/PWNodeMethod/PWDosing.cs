@@ -1727,6 +1727,14 @@ namespace gip.mes.processapplication
             return false;
         }
 
+        public enum ToleranceState
+        {
+            Unknown = -1,
+            BelowTol = 0,
+            InTol = 1,
+            AboveTol = 2
+        }
+
         #endregion
 
 
@@ -1905,11 +1913,15 @@ namespace gip.mes.processapplication
             {
                 if (Math.Abs(actualQuantity.Value - 0) <= Double.Epsilon && BookTargetQIfZero == PostingMode.UseTargetQuantity)
                     actualQuantity = targetQuantity;
-                bool thisDosingIsInTol = false;
+                ToleranceState thisDosingIsInTol = ToleranceState.BelowTol;
                 if (reEvaluatePosState
                     && (actualQuantity >= (targetQuantity - toleranceMinus))
                     && !isEndlessDosing)
-                    thisDosingIsInTol = true;
+                {
+                    thisDosingIsInTol = ToleranceState.InTol;
+                    if (actualQuantity > (targetQuantity + tolerancePlus))
+                        thisDosingIsInTol = ToleranceState.AboveTol;
+                }
 
                 //Regex rgx = new Regex("\\((.*?)\\)");
                 //string loggerInstance = rgx.Replace(this.GetACUrl(), "");
@@ -1937,11 +1949,11 @@ namespace gip.mes.processapplication
             Msg msg = null;
             if (IsProduction)
             {
-                msg = DoDosingBookingProd(sender, e, wrapObject, dosingFuncResultState, dosing, dis2SpecialDest, reEvaluatePosState, actualQuantity, null, null, null, false, false, comment);
+                msg = DoDosingBookingProd(sender, e, wrapObject, dosingFuncResultState, dosing, dis2SpecialDest, reEvaluatePosState, actualQuantity, null, null, null, false, ToleranceState.Unknown, comment);
             }
             else if (IsTransport)
             {
-                msg = DoDosingBookingPicking(sender, e, wrapObject, dosingFuncResultState, dosing, dis2SpecialDest, reEvaluatePosState, actualQuantity, null, null, null, false, false, comment);
+                msg = DoDosingBookingPicking(sender, e, wrapObject, dosingFuncResultState, dosing, dis2SpecialDest, reEvaluatePosState, actualQuantity, null, null, null, false, ToleranceState.Unknown, comment);
             }
 
             return msg;
