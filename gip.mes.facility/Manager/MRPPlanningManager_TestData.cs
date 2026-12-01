@@ -69,6 +69,41 @@ namespace gip.mes.facility
         }
 
         /// <summary>
+        /// Sets MRPProcedureIndex for a list of materials in ONE save — the bulk write path
+        /// for the grid selection (IsSelected checkboxes), mirroring the per-material
+        /// <see cref="SetMaterialProcedure"/> validation.
+        /// </summary>
+        public MsgWithDetails SetMaterialProcedureBulk(DatabaseApp dbApp, List<Material> materials, short procedure)
+        {
+            var msg = new MsgWithDetails();
+            if (procedure != ProcedureNone && procedure != ProcedureRequirementBased && procedure != ProcedureConsumptionBased)
+            {
+                msg.AddDetailMessage(new Msg() { MessageLevel = eMsgLevel.Error, Message = $"Invalid MRPProcedureIndex {procedure} (allowed: 0, 1, 2)." });
+                return msg;
+            }
+            if (materials == null || materials.Count == 0)
+            {
+                msg.AddDetailMessage(new Msg() { MessageLevel = eMsgLevel.Warning, Message = "No materials selected." });
+                return msg;
+            }
+
+            int changed = 0;
+            foreach (Material material in materials)
+            {
+                if (material.MRPProcedureIndex == procedure)
+                    continue;
+                material.MRPProcedureIndex = procedure;
+                material.UpdateName = SimUser;
+                material.UpdateDate = DateTime.Now;
+                changed++;
+            }
+            msg.AddDetailMessage(WorkflowSave(dbApp));
+            if (msg.IsSucceded())
+                msg.AddDetailMessage(new Msg() { MessageLevel = eMsgLevel.Info, Message = $"Procedure {procedure} set on {changed} of {materials.Count} selected materials." });
+            return msg;
+        }
+
+        /// <summary>
         /// Sets MRPProcedureIndex for every material that has an open OutOrderPos with TargetDeliveryDate
         /// (or a null position date with an order header date) inside [from, to). Used to convert all
         /// materials that actually sell in a period to requirement-based planning.
@@ -129,14 +164,43 @@ namespace gip.mes.facility
         /// <summary>Lists currently flagged materials (optionally filtered by procedure) with evidence counts.</summary>
         public List<ProcedureMaterialModel> GetProcedureMaterials(DatabaseApp dbApp, short? procedure = null)
         {
-            DateTime from = DateTime.Now.AddDays(-365);
-
-            var materials = dbApp.Material
+            List<Material> materials = dbApp.Material
                 .Where(m => m.MRPProcedureIndex != ProcedureNone)
                 .ToList();
 
             if (procedure.HasValue)
                 materials = materials.Where(m => m.MRPProcedureIndex == procedure.Value).ToList();
+
+            return ToProcedureMaterialModels(dbApp, materials);
+        }
+
+        /// <summary>
+        /// Lists materials for the MRP procedure grid: free-text search over MaterialNo /
+        /// MaterialName1 (SQL LIKE, case-insensitive through the DB collation) and an optional
+        /// IsIntermediate filter (null = no filter). Unlike <see cref="GetProcedureMaterials"/>
+        /// this returns ALL matching materials — including unflagged ones (procedure None) —
+        /// so the grid can flag or unflag them directly.
+        /// </summary>
+        public List<ProcedureMaterialModel> GetMaterialsForProcedure(DatabaseApp dbApp, string searchText, bool? isIntermediate, short? procedure = null)
+        {
+            string search = (searchText ?? "").Trim();
+
+            IQueryable<Material> query = dbApp.Material;
+            if (procedure.HasValue)
+                query = query.Where(m => m.MRPProcedureIndex == procedure.Value);
+            if (isIntermediate.HasValue)
+                query = query.Where(m => m.IsIntermediate == isIntermediate.Value);
+            if (search != "")
+                query = query.Where(m => m.MaterialNo.Contains(search) || m.MaterialName1.Contains(search));
+
+            List<Material> materials = query.OrderBy(m => m.MaterialNo).ToList();
+            return ToProcedureMaterialModels(dbApp, materials);
+        }
+
+        /// <summary>Builds ProcedureMaterialModel rows (incl. evidence counts) for the given materials.</summary>
+        private List<ProcedureMaterialModel> ToProcedureMaterialModels(DatabaseApp dbApp, List<Material> materials)
+        {
+            DateTime from = DateTime.Now.AddDays(-365);
 
             var orderCounts = dbApp.OutOrderPos
                 .Where(p => p.TargetDeliveryDate >= from)
@@ -170,6 +234,7 @@ namespace gip.mes.facility
                         MaterialNo = m.MaterialNo,
                         MaterialName1 = m.MaterialName1,
                         ProcedureIndex = m.MRPProcedureIndex,
+                        IsIntermediate = m.IsIntermediate,
                         Unit = m.BaseMDUnit != null ? m.BaseMDUnit.ISOCode : "",
                         RecentOrderCount = orderCount,
                         RecentBookingCount = bookingCount,
@@ -404,13 +469,25 @@ namespace gip.mes.facility
         /// <summary>Lists generated [MRP-SIM] orders (optionally filtered by delivery week).</summary>
         public List<SimOutOrderModel> GetSimOutOrders(DatabaseApp dbApp, DateTime? weekStart = null)
         {
+            return weekStart.HasValue
+                ? GetSimOutOrdersInPeriod(dbApp, weekStart.Value, weekStart.Value.AddDays(7))
+                : GetSimOutOrdersInPeriod(dbApp, null, null);
+        }
+
+        /// <summary>
+        /// Lists generated [MRP-SIM] orders having positions with a delivery date inside
+        /// [from, to] (to is INCLUSIVE — internally widened to the next midnight).
+        /// Nulls on both = no period filter.
+        /// </summary>
+        public List<SimOutOrderModel> GetSimOutOrdersInPeriod(DatabaseApp dbApp, DateTime? from, DateTime? to)
+        {
             var query = dbApp.OutOrder
                 .Where(o => o.Comment != null && o.Comment.StartsWith(SimMarker));
-            if (weekStart.HasValue)
+            if (from.HasValue && to.HasValue)
             {
-                DateTime from = weekStart.Value.Date;
-                DateTime to = from.AddDays(7);
-                query = query.Where(o => o.OutOrderPos_OutOrder.Any(p => p.TargetDeliveryDate >= from && p.TargetDeliveryDate < to));
+                DateTime fromDate = from.Value.Date;
+                DateTime toExclusive = to.Value.Date.AddDays(1);
+                query = query.Where(o => o.OutOrderPos_OutOrder.Any(p => p.TargetDeliveryDate >= fromDate && p.TargetDeliveryDate < toExclusive));
             }
 
             var orders = query
@@ -454,17 +531,29 @@ namespace gip.mes.facility
         /// <summary>Deletes generated [MRP-SIM] orders (all, or only one delivery week).</summary>
         public MsgWithDetails DeleteSimOutOrders(DatabaseApp dbApp, DateTime? weekStart = null)
         {
+            return weekStart.HasValue
+                ? DeleteSimOutOrdersInPeriod(dbApp, weekStart.Value, weekStart.Value.AddDays(7))
+                : DeleteSimOutOrdersInPeriod(dbApp, null, null);
+        }
+
+        /// <summary>
+        /// Deletes generated [MRP-SIM] orders having positions with a delivery date inside
+        /// [from, to] (to is INCLUSIVE — internally widened to the next midnight).
+        /// Nulls on both = delete ALL [MRP-SIM] orders.
+        /// </summary>
+        public MsgWithDetails DeleteSimOutOrdersInPeriod(DatabaseApp dbApp, DateTime? from, DateTime? to)
+        {
             var msg = new MsgWithDetails();
             var simOrders = dbApp.OutOrder
                 .Where(o => o.Comment != null && o.Comment.StartsWith(SimMarker))
                 .ToList();
 
-            if (weekStart.HasValue)
+            if (from.HasValue && to.HasValue)
             {
-                DateTime from = weekStart.Value.Date;
-                DateTime to = from.AddDays(7);
+                DateTime fromDate = from.Value.Date;
+                DateTime toExclusive = to.Value.Date.AddDays(1);
                 simOrders = simOrders
-                    .Where(o => o.OutOrderPos_OutOrder.Any(p => p.TargetDeliveryDate >= from && p.TargetDeliveryDate < to))
+                    .Where(o => o.OutOrderPos_OutOrder.Any(p => p.TargetDeliveryDate >= fromDate && p.TargetDeliveryDate < toExclusive))
                     .ToList();
             }
 
@@ -481,7 +570,10 @@ namespace gip.mes.facility
                 msg.AddDetailMessage(new Msg()
                 {
                     MessageLevel = eMsgLevel.Info,
-                    Message = $"Deleted {orderCount} [MRP-SIM] OutOrders" + (weekStart.HasValue ? $" for week {weekStart.Value:yyyy-MM-dd}." : ".")
+                    Message = $"Deleted {orderCount} [MRP-SIM] OutOrders"
+                              + (from.HasValue && to.HasValue
+                                  ? $" for period {from.Value:dd.MM.yyyy}-{to.Value:dd.MM.yyyy}."
+                                  : ".")
                 });
             return msg;
         }

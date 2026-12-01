@@ -10,10 +10,16 @@ using System.Linq;
 namespace gip.bso.test
 {
     /// <summary>
-    /// Test-data BSO for the MRP playground (mrp-playground task 04, P4 — web menu items
-    /// MaterialsTest / OutOrders / ProdOrders &amp; cleanup ported to WPF).
+    /// Test-data BSO for the MRP playground — tabbed WPF redesign (2026-12-01).
+    /// Tab 1 "Material MRP procedure": search materials by No/Name, three-state IsIntermediate
+    /// filter, bulk-change MRPProcedureIndex for the CHECKED rows (IsSelected — iPlus pattern:
+    /// editing happens through the bulk command + dropdown, never directly in the grid).
+    /// Tab 2 "Test Sales Orders": generate [MRP-SIM] OutOrders for the shared period,
+    /// optionally restricted to the checked materials.
+    /// Tab 3 "Cleanup": delete the [MRP-SIM] OutOrders of the shared period.
+    /// All tabs share the period From-To (default: Monday-Sunday of the CURRENT week) with
+    /// Previous/This/Next-week buttons.
     /// Thin orchestrator: every command = one MRPPlanningManager_TestData call + message display.
-    /// Designs in DB: Mainlayout (TestMRP + Explorer), TestMRP (content panel).
     /// </summary>
     [ACClassInfo(Const.PackName_VarioDevelopment, "en{'BSOTestMRP'}de{'BSOTestMRP'}", Global.ACKinds.TACBSO, Global.ACStorableTypes.NotStorable, true, true)]
     public class BSOTestMRP : ACBSOvb
@@ -29,7 +35,10 @@ namespace gip.bso.test
         {
             if (!base.ACInit(startChildMode))
                 return false;
-            _TestWeekStart = DateTime.Now.Date;
+            ResetPeriodToThisWeek();
+            // Default filter: WithoutIntermediates (IsIntermediate = false).
+            _SelectedFilterIsIntermediateType = FilterIsIntermediateTypeList
+                .FirstOrDefault(c => (IsIntermediateFilterEnum)(short)c.Value == IsIntermediateFilterEnum.WithoutIntermediates);
             return true;
         }
 
@@ -56,27 +65,205 @@ namespace gip.bso.test
 
         #endregion
 
-        #region Properties
+        #region Properties -> shared period (all tabs)
 
-        /// <summary>Week the simulated OutOrders are generated for (Monday of the selected week recommended).</summary>
-        private DateTime _TestWeekStart;
-        [ACPropertyInfo(200, nameof(TestWeekStart), "en{'Test week start'}de{'Testwoche ab'}")]
-        public DateTime TestWeekStart
+        private DateTime _TestPeriodFrom;
+        /// <summary>Period start, inclusive (default: Monday of the current week).</summary>
+        [ACPropertyInfo(200, nameof(TestPeriodFrom), "en{'Period from'}de{'Zeitraum von'}")]
+        public DateTime TestPeriodFrom
         {
-            get { return _TestWeekStart; }
+            get { return _TestPeriodFrom; }
             set
             {
-                if (_TestWeekStart != value)
+                if (_TestPeriodFrom != value)
                 {
-                    _TestWeekStart = value;
+                    _TestPeriodFrom = value;
+                    OnPropertyChanged();
+                    ResetSimOutOrderList();
+                }
+            }
+        }
+
+        private DateTime _TestPeriodTo;
+        /// <summary>Period end, inclusive (default: Sunday of the current week).</summary>
+        [ACPropertyInfo(201, nameof(TestPeriodTo), "en{'Period to'}de{'Zeitraum bis'}")]
+        public DateTime TestPeriodTo
+        {
+            get { return _TestPeriodTo; }
+            set
+            {
+                if (_TestPeriodTo != value)
+                {
+                    _TestPeriodTo = value;
+                    OnPropertyChanged();
+                    ResetSimOutOrderList();
+                }
+            }
+        }
+
+        private void ResetPeriodToThisWeek()
+        {
+            DateTime today = DateTime.Today;
+            int daysSinceMonday = ((int)today.DayOfWeek - (int)DayOfWeek.Monday + 7) % 7;
+            _TestPeriodFrom = today.AddDays(-daysSinceMonday);
+            _TestPeriodTo = _TestPeriodFrom.AddDays(6);
+            OnPropertyChanged(nameof(TestPeriodFrom));
+            OnPropertyChanged(nameof(TestPeriodTo));
+            ResetSimOutOrderList();
+        }
+
+        #endregion
+
+        #region Properties -> Tab 1 material filter
+
+        private string _MaterialSearchText;
+        /// <summary>Free-text search over MaterialNo / MaterialName1 (empty = no text filter).</summary>
+        [ACPropertyInfo(202, nameof(MaterialSearchText), "en{'Search (No / Name)'}de{'Suche (Nr. / Name)'}")]
+        public string MaterialSearchText
+        {
+            get { return _MaterialSearchText; }
+            set
+            {
+                if (_MaterialSearchText != value)
+                {
+                    _MaterialSearchText = value;
+                    OnPropertyChanged();
+                    _MaterialList = null;
+                    OnPropertyChanged(nameof(MaterialList));
+                }
+            }
+        }
+
+        private const string IsIntermediateFilterConst = "IsIntermediateFilter";
+        #region IsIntermediate three-state filter
+        private ACValueItem _SelectedFilterIsIntermediateType;
+        /// <summary>Selected IsIntermediate filter entry (ACValueItem dropdown).</summary>
+        [ACPropertySelected(203, nameof(IsIntermediateFilterConst), "en{'Intermediate filter'}de{'Zwischenprodukt-Filter'}")]
+        public ACValueItem SelectedFilterIsIntermediateType
+        {
+            get { return _SelectedFilterIsIntermediateType; }
+            set
+            {
+                if (_SelectedFilterIsIntermediateType != value)
+                {
+                    _SelectedFilterIsIntermediateType = value;
+                    OnPropertyChanged();
+                    _MaterialList = null;
+                    OnPropertyChanged(nameof(MaterialList));
+                }
+            }
+        }
+
+        private List<ACValueItem> _FilterIsIntermediateTypeList;
+        /// <summary>Dropdown source: ACValueListIsIntermediateFilterEnum entries.</summary>
+        [ACPropertyList(203, nameof(IsIntermediateFilterConst))]
+        public List<ACValueItem> FilterIsIntermediateTypeList
+        {
+            get
+            {
+                if (_FilterIsIntermediateTypeList == null)
+                    _FilterIsIntermediateTypeList = new ACValueListIsIntermediateFilterEnum();
+                return _FilterIsIntermediateTypeList;
+            }
+        }
+
+        /// <summary>Resolved nullable filter: false / true / null (= all), fed into the manager query.</summary>
+        public bool? FilterIsIntermediate
+        {
+            get
+            {
+                if (SelectedFilterIsIntermediateType == null)
+                    return null;
+                switch ((IsIntermediateFilterEnum)(short)SelectedFilterIsIntermediateType.Value)
+                {
+                    case IsIntermediateFilterEnum.OnlyIntermediates: return true;
+                    case IsIntermediateFilterEnum.All: return null;
+                    default: return false;
+                }
+            }
+        }
+        #endregion
+
+        private List<ProcedureMaterialModel> _MaterialList;
+        /// <summary>Material grid: ALL materials matching search + IsIntermediate filter (incl. unflagged).</summary>
+        [ACPropertyInfo(210, nameof(MaterialList), "en{'Materials'}de{'Material'}")]
+        public List<ProcedureMaterialModel> MaterialList
+        {
+            get
+            {
+                if (_MaterialList == null && DatabaseApp != null)
+                    _MaterialList = TestDataManager.GetMaterialsForProcedure(DatabaseApp, MaterialSearchText, FilterIsIntermediate);
+                return _MaterialList;
+            }
+            set
+            {
+                if (_MaterialList != value)
+                {
+                    _MaterialList = value;
                     OnPropertyChanged();
                 }
             }
         }
 
+        private ProcedureMaterialModel _SelectedMaterial;
+        /// <summary>Material row the grid cursor sits on (display only — changes go through bulk commands).</summary>
+        [ACPropertySelected(211, nameof(MaterialList), "en{'Selected material'}de{'Ausgewähltes Material'}")]
+        public ProcedureMaterialModel SelectedMaterial
+        {
+            get { return _SelectedMaterial; }
+            set
+            {
+                if (_SelectedMaterial != value)
+                {
+                    _SelectedMaterial = value;
+                    OnPropertyChanged();
+                }
+            }
+        }
+
+        #endregion
+
+        #region Properties -> Tab 1 bulk procedure change
+
+        private const string BulkProcedureConst = "BulkProcedure";
+        #region Bulk procedure dropdown
+        private ACValueItem _SelectedBulkProcedure;
+        /// <summary>Target MRP procedure for the bulk command (source: ACValueListBatchMRPProcedure).</summary>
+        [ACPropertySelected(204, nameof(BulkProcedureConst), "en{'Set procedure to'}de{'Verfahren setzen auf'}")]
+        public ACValueItem SelectedBulkProcedure
+        {
+            get { return _SelectedBulkProcedure; }
+            set
+            {
+                if (_SelectedBulkProcedure != value)
+                {
+                    _SelectedBulkProcedure = value;
+                    OnPropertyChanged();
+                }
+            }
+        }
+
+        private List<ACValueItem> _BulkProcedureList;
+        /// <summary>Dropdown source: the official MRPProcedure value list (None / RB / CB).</summary>
+        [ACPropertyList(204, nameof(BulkProcedureConst))]
+        public List<ACValueItem> BulkProcedureList
+        {
+            get
+            {
+                if (_BulkProcedureList == null)
+                    _BulkProcedureList = new ACValueListBatchMRPProcedure();
+                return _BulkProcedureList;
+            }
+        }
+        #endregion
+
+        #endregion
+
+        #region Properties -> Tab 2 / Tab 3 sim orders
+
         /// <summary>Number of simulated OutOrders to generate.</summary>
         private int _OrdersCount = 10;
-        [ACPropertyInfo(201, nameof(OrdersCount), "en{'Orders count'}de{'Anzahl Aufträge'}")]
+        [ACPropertyInfo(220, nameof(OrdersCount), "en{'Orders count'}de{'Anzahl Aufträge'}")]
         public int OrdersCount
         {
             get { return _OrdersCount; }
@@ -92,7 +279,7 @@ namespace gip.bso.test
 
         /// <summary>Max positions per simulated order.</summary>
         private int _MaxPosPerOrder = 5;
-        [ACPropertyInfo(202, nameof(MaxPosPerOrder), "en{'Max positions per order'}de{'Max. Positionen pro Auftrag'}")]
+        [ACPropertyInfo(221, nameof(MaxPosPerOrder), "en{'Max positions per order'}de{'Max. Positionen pro Auftrag'}")]
         public int MaxPosPerOrder
         {
             get { return _MaxPosPerOrder; }
@@ -107,8 +294,8 @@ namespace gip.bso.test
         }
 
         /// <summary>When true, every material used in generated orders is flagged RequirementBased.</summary>
-        private bool _FlagMaterialsAsRB;
-        [ACPropertyInfo(203, nameof(FlagMaterialsAsRB), "en{'Flag used materials as RB'}de{'Verwendete Materialien als RB kennzeichnen'}")]
+        private bool _FlagMaterialsAsRB = true;
+        [ACPropertyInfo(222, nameof(FlagMaterialsAsRB), "en{'Flag used materials as RB'}de{'Verwendete Materialien als RB kennzeichnen'}")]
         public bool FlagMaterialsAsRB
         {
             get { return _FlagMaterialsAsRB; }
@@ -122,70 +309,15 @@ namespace gip.bso.test
             }
         }
 
-        /// <summary>Optional filter: only materials with this procedure appear in the grid (null = all flagged).</summary>
-        private short? _ProcedureFilter;
-        [ACPropertyInfo(204, nameof(ProcedureFilter), "en{'Procedure filter'}de{'Verfahrensfilter'}")]
-        public short? ProcedureFilter
-        {
-            get { return _ProcedureFilter; }
-            set
-            {
-                if (_ProcedureFilter != value)
-                {
-                    _ProcedureFilter = value;
-                    _MaterialList = null;
-                    OnPropertyChanged();
-                    OnPropertyChanged(nameof(MaterialList));
-                }
-            }
-        }
-
-        private List<ProcedureMaterialModel> _MaterialList;
-        /// <summary>MaterialsTest grid: flagged materials with evidence counts.</summary>
-        [ACPropertyInfo(210, nameof(MaterialList), "en{'Materials'}de{'Material'}")]
-        public List<ProcedureMaterialModel> MaterialList
-        {
-            get
-            {
-                if (_MaterialList == null && DatabaseApp != null)
-                    _MaterialList = TestDataManager.GetProcedureMaterials(DatabaseApp, ProcedureFilter);
-                return _MaterialList;
-            }
-            set
-            {
-                if (_MaterialList != value)
-                {
-                    _MaterialList = value;
-                    OnPropertyChanged();
-                }
-            }
-        }
-
-        private ProcedureMaterialModel _SelectedMaterial;
-        /// <summary>Material row selected in the MaterialsTest grid.</summary>
-        [ACPropertySelected(211, nameof(MaterialList), "en{'Selected material'}de{'Ausgewähltes Material'}")]
-        public ProcedureMaterialModel SelectedMaterial
-        {
-            get { return _SelectedMaterial; }
-            set
-            {
-                if (_SelectedMaterial != value)
-                {
-                    _SelectedMaterial = value;
-                    OnPropertyChanged();
-                }
-            }
-        }
-
         private List<SimOutOrderModel> _SimOutOrderList;
-        /// <summary>OutOrders grid: generated [MRP-SIM] orders (filtered by TestWeekStart).</summary>
-        [ACPropertyInfo(212, nameof(SimOutOrderList), "en{'Simulated orders'}de{'Simulierte Aufträge'}")]
+        /// <summary>[MRP-SIM] orders with delivery dates inside the shared period (Cleanup tab grid).</summary>
+        [ACPropertyInfo(230, nameof(SimOutOrderList), "en{'Simulated orders'}de{'Simulierte Aufträge'}")]
         public List<SimOutOrderModel> SimOutOrderList
         {
             get
             {
                 if (_SimOutOrderList == null && DatabaseApp != null)
-                    _SimOutOrderList = TestDataManager.GetSimOutOrders(DatabaseApp, TestWeekStart);
+                    _SimOutOrderList = TestDataManager.GetSimOutOrdersInPeriod(DatabaseApp, TestPeriodFrom, TestPeriodTo);
                 return _SimOutOrderList;
             }
             set
@@ -199,8 +331,8 @@ namespace gip.bso.test
         }
 
         private SimOutOrderModel _SelectedSimOutOrder;
-        /// <summary>Simulated order selected in the OutOrders grid.</summary>
-        [ACPropertySelected(213, nameof(SimOutOrderList), "en{'Selected order'}de{'Ausgewählter Auftrag'}")]
+        /// <summary>Simulated order selected in the grid.</summary>
+        [ACPropertySelected(231, nameof(SimOutOrderList), "en{'Selected order'}de{'Ausgewählter Auftrag'}")]
         public SimOutOrderModel SelectedSimOutOrder
         {
             get { return _SelectedSimOutOrder; }
@@ -216,188 +348,176 @@ namespace gip.bso.test
         }
 
         /// <summary>Positions of the selected simulated order (detail grid).</summary>
-        [ACPropertyInfo(214, nameof(SelectedSimOutOrderPositions), "en{'Order positions'}de{'Auftragspositionen'}")]
+        [ACPropertyInfo(232, nameof(SelectedSimOutOrderPositions), "en{'Order positions'}de{'Auftragspositionen'}")]
         public List<SimOutOrderPosModel> SelectedSimOutOrderPositions
         {
             get { return SelectedSimOutOrder != null ? SelectedSimOutOrder.Positions : null; }
         }
 
+        private void ResetSimOutOrderList()
+        {
+            _SimOutOrderList = null;
+            OnPropertyChanged(nameof(SimOutOrderList));
+        }
+
         #endregion
 
-        #region MessagesTest commands
+        #region Commands -> shared period
 
         /// <summary>Reloads both grids from the database.</summary>
         [ACMethodCommand(nameof(MaterialList), "en{'Refresh'}de{'Aktualisieren'}", 300)]
         public void RefreshTestLists()
         {
+            if (!IsEnabledTestAction())
+                return;
             _MaterialList = null;
-            _SimOutOrderList = null;
             OnPropertyChanged(nameof(MaterialList));
-            OnPropertyChanged(nameof(SimOutOrderList));
+            ResetSimOutOrderList();
         }
 
-        public bool IsEnabledRefreshTestLists()
+        /// <summary>Shifts the shared period one week back.</summary>
+        [ACMethodCommand(nameof(TestPeriodFrom), "en{'Previous week'}de{'Vorherige Woche'}", 301)]
+        public void PeriodPreviousWeek()
         {
-            return !BackgroundWorker.IsBusy;
+            if (!IsEnabledTestAction())
+                return;
+            TestPeriodFrom = TestPeriodFrom.AddDays(-7);
+            TestPeriodTo = TestPeriodTo.AddDays(-7);
+        }
+
+        /// <summary>Resets the shared period to Monday-Sunday of the current week.</summary>
+        [ACMethodCommand(nameof(TestPeriodFrom), "en{'This week'}de{'Aktuelle Woche'}", 302)]
+        public void PeriodThisWeek()
+        {
+            if (!IsEnabledTestAction())
+                return;
+            ResetPeriodToThisWeek();
+        }
+
+        /// <summary>Shifts the shared period one week forward.</summary>
+        [ACMethodCommand(nameof(TestPeriodFrom), "en{'Next week'}de{'Nächste Woche'}", 303)]
+        public void PeriodNextWeek()
+        {
+            if (!IsEnabledTestAction())
+                return;
+            TestPeriodFrom = TestPeriodFrom.AddDays(7);
+            TestPeriodTo = TestPeriodTo.AddDays(7);
         }
 
         #endregion
 
-        #region MaterialsTest commands
+        #region Commands -> Tab 1 (Material MRP procedure)
 
-        /// <summary>Sets the selected material's procedure to RB (1).</summary>
-        [ACMethodCommand(nameof(SelectedMaterial), "en{'Set RB'}de{'Auf RB setzen'}", 310)]
-        public void SetMaterialRB()
-        {
-            if (!IsEnabledSetMaterial())
-                return;
-            Material material = DatabaseApp.Material.FirstOrDefault(c => c.MaterialID == SelectedMaterial.MaterialID);
-            MsgWithDetails msg = TestDataManager.SetMaterialProcedure(DatabaseApp, material, 1);
-            Messages.Msg(msg);
-            if (msg.IsSucceded())
-                _MaterialList = null;
-            OnPropertyChanged(nameof(MaterialList));
-        }
-
-        /// <summary>Sets the selected material's procedure to CB (2).</summary>
-        [ACMethodCommand(nameof(SelectedMaterial), "en{'Set CB'}de{'Auf CB setzen'}", 311)]
-        public void SetMaterialCB()
-        {
-            if (!IsEnabledSetMaterial())
-                return;
-            Material material = DatabaseApp.Material.FirstOrDefault(c => c.MaterialID == SelectedMaterial.MaterialID);
-            MsgWithDetails msg = TestDataManager.SetMaterialProcedure(DatabaseApp, material, 2);
-            Messages.Msg(msg);
-            if (msg.IsSucceded())
-                _MaterialList = null;
-            OnPropertyChanged(nameof(MaterialList));
-        }
-
-        /// <summary>Clears the selected material's procedure (0 = out of planning).</summary>
-        [ACMethodCommand(nameof(SelectedMaterial), "en{'Clear'}de{'Zurücksetzen'}", 312)]
-        public void ClearMaterial()
-        {
-            if (!IsEnabledSetMaterial())
-                return;
-            Material material = DatabaseApp.Material.FirstOrDefault(c => c.MaterialID == SelectedMaterial.MaterialID);
-            MsgWithDetails msg = TestDataManager.SetMaterialProcedure(DatabaseApp, material, 0);
-            Messages.Msg(msg);
-            if (msg.IsSucceded())
-                _MaterialList = null;
-            OnPropertyChanged(nameof(MaterialList));
-        }
-
-        public bool IsEnabledSetMaterial()
-        {
-            return !BackgroundWorker.IsBusy && SelectedMaterial != null;
-        }
-
-        /// <summary>Flags every material sold in the test week as RB (bulk variant).</summary>
-        [ACMethodCommand(nameof(TestWeekStart), "en{'Flag RB by week'}de{'RB nach Woche kennzeichnen'}", 313)]
-        public void FlagRBByWeek()
+        /// <summary>Re-queries the material grid with the current search / filter settings.</summary>
+        [ACMethodCommand(nameof(MaterialList), "en{'Load materials'}de{'Materialien laden'}", 310)]
+        public void ReloadMaterialList()
         {
             if (!IsEnabledTestAction())
                 return;
-            MsgWithDetails msg = TestDataManager.SetMaterialProcedureByDeliveryRange(DatabaseApp, TestWeekStart, TestWeekStart.AddDays(7), 1);
-            Messages.Msg(msg);
-            if (msg.IsSucceded())
-                _MaterialList = null;
+            _MaterialList = null;
             OnPropertyChanged(nameof(MaterialList));
         }
 
-        /// <summary>Resets ALL materials to procedure None (destructive for the curated set).</summary>
-        [ACMethodCommand(nameof(MaterialList), "en{'Reset all to None'}de{'Alle auf None zurücksetzen'}", 314)]
-        public void ResetAllMaterials()
+        /// <summary>
+        /// Bulk command: sets the MRPProcedureIndex chosen in the bulk dropdown on every
+        /// CHECKED row of the material grid (one Question dialog, one save).
+        /// </summary>
+        [ACMethodCommand(nameof(SelectedBulkProcedure), "en{'Apply procedure to selected'}de{'Verfahren auf Ausgewählte anwenden'}", 311)]
+        public void SetProcedureSelected()
         {
-            if (!IsEnabledTestAction())
+            if (!IsEnabledSetProcedureSelected())
                 return;
-            Global.MsgResult result = Messages.Question(this, "Question50120", Global.MsgResult.Yes, false, "all materials");
+            short procedure = (short)SelectedBulkProcedure.Value;
+            List<Material> materials = SelectedMaterialEntities();
+            if (materials.Count == 0)
+            {
+                MsgWithDetails warn = new MsgWithDetails();
+                warn.AddDetailMessage(new Msg() { MessageLevel = eMsgLevel.Warning, Message = "No materials checked in the grid." });
+                Messages.Msg(warn);
+                return;
+            }
+            Global.MsgResult result = Messages.Question(this, "Question50120", Global.MsgResult.Yes, false,
+                string.Format("procedure {0} on {1} selected materials", procedure, materials.Count));
             if (result != Global.MsgResult.Yes)
                 return;
-            MsgWithDetails msg = TestDataManager.ResetAllMaterialsToNone();
+            MsgWithDetails msg = TestDataManager.SetMaterialProcedureBulk(DatabaseApp, materials, procedure);
             Messages.Msg(msg);
             if (msg.IsSucceded())
+            {
                 _MaterialList = null;
-            OnPropertyChanged(nameof(MaterialList));
+                OnPropertyChanged(nameof(MaterialList));
+            }
         }
 
-        public bool IsEnabledTestAction()
+        public bool IsEnabledSetProcedureSelected()
         {
-            return !BackgroundWorker.IsBusy;
+            return !BackgroundWorker.IsBusy && SelectedBulkProcedure != null && MaterialList != null && MaterialList.Any(c => c.IsSelected);
+        }
+
+        /// <summary>Resolves the checked rows to tracked Material entities for the manager calls.</summary>
+        private List<Material> SelectedMaterialEntities()
+        {
+            if (MaterialList == null)
+                return new List<Material>();
+            List<Guid> materialIDs = MaterialList.Where(c => c.IsSelected).Select(c => c.MaterialID).ToList();
+            if (materialIDs.Count == 0)
+                return new List<Material>();
+            return DatabaseApp.Material.Where(m => materialIDs.Contains(m.MaterialID)).ToList();
         }
 
         #endregion
 
-        #region OutOrders commands
+        #region Commands -> Tab 2 (Test Sales Orders)
 
-        /// <summary>Generates a week's set of [MRP-SIM] OutOrders.</summary>
+        /// <summary>
+        /// Generates a period's set of [MRP-SIM] OutOrders. When rows are CHECKED in the
+        /// material grid, only those materials are used; otherwise the RB pool applies.
+        /// </summary>
         [ACMethodCommand(nameof(SimOutOrderList), "en{'Generate [MRP-SIM] orders'}de{'[MRP-SIM] Aufträge generieren'}", 320)]
         public void GenerateSimOutOrders()
         {
             if (!IsEnabledGenerateSimOutOrders())
                 return;
-            MsgWithDetails msg = TestDataManager.GenerateTestOutOrders(DatabaseApp, TestWeekStart, OrdersCount, MaxPosPerOrder, FlagMaterialsAsRB, null);
+            List<Material> selectedMaterials = SelectedMaterialEntities();
+            MsgWithDetails msg = TestDataManager.GenerateTestOutOrders(DatabaseApp, TestPeriodFrom, OrdersCount, MaxPosPerOrder, FlagMaterialsAsRB,
+                selectedMaterials.Count > 0 ? selectedMaterials : null);
             Messages.Msg(msg);
             if (msg.IsSucceded())
-            {
-                _SimOutOrderList = null;
-                OnPropertyChanged(nameof(SimOutOrderList));
-            }
+                ResetSimOutOrderList();
         }
 
         public bool IsEnabledGenerateSimOutOrders()
         {
-            return !BackgroundWorker.IsBusy && OrdersCount > 0 && TestWeekStart >= DateTime.Today.AddDays(-14);
-        }
-
-        /// <summary>Deletes the generated [MRP-SIM] orders of the selected week.</summary>
-        [ACMethodCommand(nameof(SimOutOrderList), "en{'Delete week's orders'}de{'Aufträge der Woche löschen'}", 321)]
-        public void DeleteSimOutOrdersWeek()
-        {
-            if (!IsEnabledTestAction())
-                return;
-            Global.MsgResult result = Messages.Question(this, "Question50120", Global.MsgResult.Yes, false, TestWeekStart.ToString("dd.MM.yyyy"));
-            if (result != Global.MsgResult.Yes)
-                return;
-            MsgWithDetails msg = TestDataManager.DeleteSimOutOrders(DatabaseApp, TestWeekStart);
-            Messages.Msg(msg);
-            if (msg.IsSucceded())
-            {
-                _SimOutOrderList = null;
-                OnPropertyChanged(nameof(SimOutOrderList));
-            }
+            return !BackgroundWorker.IsBusy && OrdersCount > 0 && TestPeriodFrom >= DateTime.Today.AddDays(-14);
         }
 
         #endregion
 
-        #region ProdOrders & cleanup commands
+        #region Commands -> Tab 3 (Cleanup)
 
-        /// <summary>Sets TargetDeliveryDate inside the test week for open ProdOrder partslists with NULL dates.</summary>
-        [ACMethodCommand(nameof(TestWeekStart), "en{'Set open ProdOrder dates'}de{'Offene FA-Termine setzen'}", 330)]
-        public void EnsureOpenProdOrderDates()
+        /// <summary>Deletes the generated [MRP-SIM] orders with delivery dates inside the shared period.</summary>
+        [ACMethodCommand(nameof(SimOutOrderList), "en{'Delete orders of period'}de{'Aufträge des Zeitraums löschen'}", 330)]
+        public void DeleteSimOutOrdersPeriod()
         {
             if (!IsEnabledTestAction())
                 return;
-            MsgWithDetails msg = TestDataManager.EnsureOpenProdOrderDates(DatabaseApp, TestWeekStart);
-            Messages.Msg(msg);
-        }
-
-        /// <summary>Full simulation rollback: deletes [MRP-SIM] orders + ALL planning records.</summary>
-        [ACMethodCommand(nameof(TestWeekStart), "en{'Cleanup simulation'}de{'Simulation bereinigen'}", 331)]
-        public void CleanupSimulation()
-        {
-            if (!IsEnabledTestAction())
-                return;
-            Global.MsgResult result = Messages.Question(this, "Question50120", Global.MsgResult.Yes, false, "simulation data");
+            Global.MsgResult result = Messages.Question(this, "Question50120", Global.MsgResult.Yes, false,
+                string.Format("[MRP-SIM] orders of period {0:dd.MM.yyyy} - {1:dd.MM.yyyy}", TestPeriodFrom, TestPeriodTo));
             if (result != Global.MsgResult.Yes)
                 return;
-            MsgWithDetails msg = TestDataManager.CleanupSimulation(DatabaseApp);
+            MsgWithDetails msg = TestDataManager.DeleteSimOutOrdersInPeriod(DatabaseApp, TestPeriodFrom, TestPeriodTo);
             Messages.Msg(msg);
             if (msg.IsSucceded())
-            {
-                _SimOutOrderList = null;
-                OnPropertyChanged(nameof(SimOutOrderList));
-            }
+                ResetSimOutOrderList();
+        }
+
+        #endregion
+
+        #region Common guard
+
+        public bool IsEnabledTestAction()
+        {
+            return !BackgroundWorker.IsBusy;
         }
 
         #endregion

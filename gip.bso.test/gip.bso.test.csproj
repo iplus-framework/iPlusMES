@@ -51,6 +51,7 @@
   <ItemGroup>
     <Compile Include="BSOTest.cs" />
     <Compile Include="BSOTestMRP.cs" />
+    <Compile Include="IsIntermediateFilterEnum.cs" />
     <Compile Include="BSOTest_RemoteFM.cs" />
     <Compile Include="Model\RemoteFacilityModel.cs" />
     <Compile Include="VXBSOMethodTest.cs" />
