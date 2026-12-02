@@ -4,6 +4,7 @@ using System.Configuration;
 using System.Data;
 using System.Linq;
 using System.Windows;
+using System.Windows.Input;
 using gip.core.datamodel;
 using gip.core.autocomponent;
 using System.Windows.Media;
@@ -223,6 +224,7 @@ namespace gip.mes.client
                 Application.Current.MainWindow = new Masterpage();
                 UpdateLicenseTitle();
                 Application.Current.MainWindow.Show();
+                AutoLogout.Init();
             });
         }
 
@@ -269,6 +271,9 @@ namespace gip.mes.client
                 && ACRoot.SRoot.Environment.License != null)
                 ACRoot.SRoot.Environment.License.PropertyChanged -= License_PropertyChanged;
             base.OnExit(e);
+
+            // Restarts the application after an automatic logout, so that the login window is displayed again
+            AutoLogout.OnExit();
         }
 
         #endregion
