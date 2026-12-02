@@ -3353,7 +3353,7 @@ namespace gip.mes.processapplication
                                             // Prüfe erneut ob Restgewicht der Waage überschritten wird, falls ja reduziere die Restmenge
                                             // Dieser Fall kommt dann vor, wenn die Dichte > 1000 g/dm³ ist, jedoch die zu dosierende Komponentenmenge kleiner war als das Restgewicht der Waage.
                                             // Dann wurde interDischargingNeeded nicht gesetzt (FALL A ist nicht eingetreten).
-                                            if (!remainingWeight.HasValue && dosingWeight > remainingWeight.Value)
+                                            if (remainingWeight.HasValue && dosingWeight > remainingWeight.Value)
                                                 dosingWeight = remainingWeight.Value;
                                             interDischargingNeeded = true;
                                         }
@@ -3375,9 +3375,13 @@ namespace gip.mes.processapplication
                 if (dosingWeight == null)
                     dosingWeight = weighingComponent.TargetWeight;
 
-                if (dosingWeight.HasValue && dosingWeight.Value == double.NaN)
+                if (IsManualWeighing == false)
+                    dosingWeight = Math.Abs(weighingComponent.PLPosRelation.RemainingDosingQuantityUOM);
+
+                if (dosingWeight.HasValue && double.IsNaN(dosingWeight.Value))
                 {
                     Messages.LogDebug(this.GetACUrl(), "ManWeighing(double.Nan)", string.Format("Target weight:{0}", weighingComponent.TargetWeight));
+
                 }
 
                 acMethod["TargetQuantity"] = dosingWeight.Value;
@@ -3851,7 +3855,16 @@ namespace gip.mes.processapplication
                             return msg;
                         }
 
-                        double actualQuantity = actualWeight.HasValue ? weighingPosRelation.SourceProdOrderPartslistPos.Material.ConvertBaseWeightToBaseUnit(actualWeight.Value) : 0;
+                        double actualQuantity = 0;
+
+                        if (actualWeight.HasValue)
+                        {
+                            if (IsManualWeighing)
+                                actualQuantity = weighingPosRelation.SourceProdOrderPartslistPos.Material.ConvertBaseWeightToBaseUnit(actualWeight.Value);
+                            else
+                                actualQuantity = actualWeight.Value;
+                        }
+                        
                         double targetQuantity = weighingPosRelation.TargetQuantityUOM;
                         WeighingComponent comp = GetWeighingComponent(weighingPosRelation.ParentProdOrderPartslistPosRelationID);
                         if (comp != null)

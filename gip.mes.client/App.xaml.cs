@@ -1,4 +1,4 @@
-// Copyright (c) 2024, gipSoft d.o.o.
+﻿// Copyright (c) 2024, gipSoft d.o.o.
 // Licensed under the GNU GPLv3 License. See LICENSE file in the project root for full license information.
 ﻿using System;
 using System.Collections.Generic;
@@ -6,6 +6,7 @@ using System.Configuration;
 using System.Data;
 using System.Linq;
 using System.Windows;
+using System.Windows.Input;
 using gip.core.datamodel;
 using gip.core.autocomponent;
 using System.Windows.Media;
@@ -240,6 +241,7 @@ namespace gip.mes.client
                 if (loginWindow != null && loginWindow.IsVisible)
                     loginWindow.Close();
 
+                AutoLogout.Init();
             });
         }
 
@@ -287,6 +289,9 @@ namespace gip.mes.client
                 && ACRoot.SRoot.Environment.License != null)
                 ACRoot.SRoot.Environment.License.PropertyChanged -= License_PropertyChanged;
             base.OnExit(e);
+
+            // Restarts the application after an automatic logout, so that the login window is displayed again
+            AutoLogout.OnExit();
         }
 
         #endregion

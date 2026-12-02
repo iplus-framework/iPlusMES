@@ -17,12 +17,14 @@ namespace gip.mes.processapplication
         #region c'tors
         public const string SelRuleID_ParkingSpace = "PAMParkingSpace";
         public const string SelRuleID_ParkingSpace_Deselector = "PAMParkingSpace.Deselector";
+        public const string SelRuleID_ParkingSpaceSkipModules = "PAMParkingSpace.SkipModules";
 
         static PAMParkingspace()
         {
             RegisterExecuteHandler(typeof(PAMParkingspace), HandleExecuteACMethod_PAMParkingspace);
             ACRoutingService.RegisterSelectionQuery(SelRuleID_ParkingSpace, (c, p) => c.ComponentInstance is PAMParkingspace, (c, p) => c.ComponentInstance is PAProcessModule);
             ACRoutingService.RegisterSelectionQuery(SelRuleID_ParkingSpace_Deselector, null, (c, p) => c.ComponentInstance is PAMParkingspace);
+            ACRoutingService.RegisterSelectionQuery(SelRuleID_ParkingSpaceSkipModules, (c, p) => c.ComponentInstance is PAMParkingspace, null);
         }
 
         public PAMParkingspace(core.datamodel.ACClass acType, IACObject content, IACObject parentACObject, ACValueList parameter, string acIdentifier="")

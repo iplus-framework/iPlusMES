@@ -3482,6 +3482,28 @@ namespace gip.bso.manufacturing
             OnPropertyChanged(nameof(ProdOrderBatchPlanList));
         }
 
+        public async virtual void StartBatchPlan(VD.ProdOrderBatchPlan[] batchPlans)
+        {
+            MsgWithDetails msgWithDetails = new MsgWithDetails();
+            foreach (VD.ProdOrderBatchPlan batchPlan in batchPlans)
+            {
+
+                bool isBatchPlanReadyToStart = await IsBatchPlanReadyToStart(batchPlan, msgWithDetails);
+
+                if (isBatchPlanReadyToStart)
+                {
+                    batchPlan.PlanState = VD.GlobalApp.BatchPlanState.ReadyToStart;
+                }
+            }
+
+            if (msgWithDetails.MsgDetails.Any())
+            {
+                await Messages.MsgAsync(msgWithDetails);
+            }
+            await Save();
+            OnPropertyChanged(nameof(ProdOrderBatchPlanList));
+        }
+
         private bool NotExpectedPosQuantities(VD.ProdOrderBatchPlan batchPlan)
         {
             bool notExpectedPosQuantities = false;

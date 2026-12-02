@@ -1275,7 +1275,7 @@ namespace gip.mes.processapplication
             double? toleranceMinus,
             double? targetQuantity,
             bool isEndlessDosing,
-            bool inTol,
+            ToleranceState inTol,
             string comment = null)
         {
             MsgWithDetails collectedMessages = new MsgWithDetails();
