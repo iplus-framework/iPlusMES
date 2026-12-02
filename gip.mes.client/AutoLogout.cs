@@ -98,11 +98,32 @@ namespace gip.mes.client
                 return;
             _RestartAfterAutoLogout = false;
 
-            ProcessStartInfo startInfo = new ProcessStartInfo(System.Reflection.Assembly.GetEntryAssembly().Location);
-            string[] cmLineArg = System.Environment.GetCommandLineArgs();
-            if (cmLineArg.Length > 1)
-                startInfo.Arguments = String.Join(" ", cmLineArg.Skip(1).Select(a => a.Contains(" ") ? "\"" + a + "\"" : a));
-            Process.Start(startInfo);
+            try
+            {
+                // On .NET (Core) Assembly.Location of the entry assembly points to the managed .dll, which cannot be
+                // used to start a new process (the started process crashes immediately). Environment.ProcessPath
+                // returns the executable (.exe) that was launched.
+                string exePath = System.Environment.ProcessPath;
+                if (String.IsNullOrEmpty(exePath))
+                    exePath = System.Reflection.Assembly.GetEntryAssembly().Location;
+
+                ProcessStartInfo startInfo = new ProcessStartInfo(exePath);
+                startInfo.UseShellExecute = true;
+                startInfo.WorkingDirectory = AppDomain.CurrentDomain.BaseDirectory;
+                string[] cmLineArg = System.Environment.GetCommandLineArgs();
+                if (cmLineArg.Length > 1)
+                    startInfo.Arguments = String.Join(" ", cmLineArg.Skip(1).Select(a => a.Contains(" ") ? "\"" + a + "\"" : a));
+                Process.Start(startInfo);
+            }
+            catch (Exception ex)
+            {
+                try
+                {
+                    if (ACRoot.SRoot != null && ACRoot.SRoot.Messages != null)
+                        ACRoot.SRoot.Messages.LogException("AutoLogout.OnExit", "0", "Restarting the application failed: " + ex.Message);
+                }
+                catch { }
+            }
         }
     }
 }
