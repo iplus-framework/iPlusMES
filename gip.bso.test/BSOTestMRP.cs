@@ -116,6 +116,42 @@ namespace gip.bso.test
 
         #region Properties -> Tab 1 material filter
 
+        private bool _SelectAllMaterial = false;
+        [ACPropertyInfo(9999)]
+        public bool SelectAllMaterial
+        {
+            get => _SelectAllMaterial;
+            set
+            {
+                _SelectAllMaterial = value;
+                ChangeMaterialSelection(value);
+                OnPropertyChanged();
+            }
+        }
+
+        private void ChangeMaterialSelection(bool value)
+        {
+            if (MaterialList != null)
+                foreach (var material in MaterialList)
+                    material.IsSelected = value;
+        }
+
+        private bool _IsMaterialInOutOrder;
+        /// <summary>Free-text search over MaterialNo / MaterialName1 (empty = no text filter).</summary>
+        [ACPropertyInfo(202, nameof(IsMaterialInOutOrder), "en{'In Sales orders'}de{'In Sales orders)'}")]
+        public bool IsMaterialInOutOrder
+        {
+            get { return _IsMaterialInOutOrder; }
+            set
+            {
+                if (_IsMaterialInOutOrder != value)
+                {
+                    _IsMaterialInOutOrder = value;
+                    OnPropertyChanged();
+                }
+            }
+        }
+
         private string _MaterialSearchText;
         /// <summary>Free-text search over MaterialNo / MaterialName1 (empty = no text filter).</summary>
         [ACPropertyInfo(202, nameof(MaterialSearchText), "en{'Search (No / Name)'}de{'Suche (Nr. / Name)'}")]
@@ -128,8 +164,6 @@ namespace gip.bso.test
                 {
                     _MaterialSearchText = value;
                     OnPropertyChanged();
-                    _MaterialList = null;
-                    OnPropertyChanged(nameof(MaterialList));
                 }
             }
         }
@@ -186,13 +220,11 @@ namespace gip.bso.test
 
         private List<ProcedureMaterialModel> _MaterialList;
         /// <summary>Material grid: ALL materials matching search + IsIntermediate filter (incl. unflagged).</summary>
-        [ACPropertyInfo(210, nameof(MaterialList), "en{'Materials'}de{'Material'}")]
+        [ACPropertyList(210, nameof(MaterialList), "en{'Materials'}de{'Material'}")]
         public List<ProcedureMaterialModel> MaterialList
         {
             get
             {
-                if (_MaterialList == null && DatabaseApp != null)
-                    _MaterialList = TestDataManager.GetMaterialsForProcedure(DatabaseApp, MaterialSearchText, FilterIsIntermediate);
                 return _MaterialList;
             }
             set
@@ -311,7 +343,7 @@ namespace gip.bso.test
 
         private List<SimOutOrderModel> _SimOutOrderList;
         /// <summary>[MRP-SIM] orders with delivery dates inside the shared period (Cleanup tab grid).</summary>
-        [ACPropertyInfo(230, nameof(SimOutOrderList), "en{'Simulated orders'}de{'Simulierte Aufträge'}")]
+        [ACPropertyList(230, nameof(SimOutOrderList), "en{'Simulated orders'}de{'Simulierte Aufträge'}")]
         public List<SimOutOrderModel> SimOutOrderList
         {
             get
@@ -348,7 +380,7 @@ namespace gip.bso.test
         }
 
         /// <summary>Positions of the selected simulated order (detail grid).</summary>
-        [ACPropertyInfo(232, nameof(SelectedSimOutOrderPositions), "en{'Order positions'}de{'Auftragspositionen'}")]
+        [ACPropertyList(232, nameof(SelectedSimOutOrderPositions), "en{'Order positions'}de{'Auftragspositionen'}")]
         public List<SimOutOrderPosModel> SelectedSimOutOrderPositions
         {
             get { return SelectedSimOutOrder != null ? SelectedSimOutOrder.Positions : null; }
@@ -414,7 +446,12 @@ namespace gip.bso.test
         {
             if (!IsEnabledTestAction())
                 return;
-            _MaterialList = null;
+            short? mrpProc = null;
+            if (SelectedBulkProcedure != null)
+            {
+                mrpProc = (short)SelectedBulkProcedure.Value;
+            }
+            _MaterialList = TestDataManager.GetMaterialsForProcedure(DatabaseApp, MaterialSearchText, FilterIsIntermediate, IsMaterialInOutOrder, mrpProc);
             OnPropertyChanged(nameof(MaterialList));
         }
 

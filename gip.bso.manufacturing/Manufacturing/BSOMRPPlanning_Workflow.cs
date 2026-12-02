@@ -192,6 +192,29 @@ namespace gip.bso.manufacturing
             OnPropertyChanged(nameof(PlanningMRList));
             LoadPlanningDetails();
             ResetWorkflowLists();
+            // Sync the design-visible wizard phase (BSOBatchPlanScheduler.WizardPhase pattern):
+            // the WorkflowStepArea design shows only the step matching this phase.
+            WizardPhase = CurrentPlanningMR != null
+                ? CurrentPlanningMR.MRPPlanningPhase
+                : MRPPlanningPhaseEnum.PlanDefinition;
+        }
+
+        // ================================================================= Wizard phase (design visibility)
+        // View-model mirror of CurrentPlanningMR.MRPPlanningPhase, used by the WorkflowStepArea
+        // design with ObjectEqualsVisbilityConverter (same pattern as BSOBatchPlanScheduler.WizardPhase).
+        private MRPPlanningPhaseEnum _WizardPhase = MRPPlanningPhaseEnum.PlanDefinition;
+        [ACPropertyInfo(999, nameof(WizardPhase), "en{'Wizard phase'}de{'Wizard-Phase'}")]
+        public MRPPlanningPhaseEnum WizardPhase
+        {
+            get { return _WizardPhase; }
+            set
+            {
+                if (_WizardPhase != value)
+                {
+                    _WizardPhase = value;
+                    OnPropertyChanged();
+                }
+            }
         }
 
         // ================================================================= Workflow list properties
@@ -201,7 +224,7 @@ namespace gip.bso.manufacturing
 
         private List<PlanningMRItem<double>> _WorkflowMaterialList;
         /// <summary>Step 2 grid: selectable materials with stock + open OutOrder position counts.</summary>
-        [ACPropertyInfo(999, "WorkflowMaterialList", "en{'Materials'}de{'Material'}")]
+        [ACPropertyList(999, "WorkflowMaterialList", "en{'Materials'}de{'Material'}")]
         public List<PlanningMRItem<double>> WorkflowMaterialList
         {
             get
@@ -222,7 +245,7 @@ namespace gip.bso.manufacturing
 
         private List<ConsumptionModel> _WorkflowConsumptionList;
         /// <summary>Step 3 grid: consumption estimates for CB materials.</summary>
-        [ACPropertyInfo(999, "WorkflowConsumptionList", "en{'Consumption'}de{'Verbrauch'}")]
+        [ACPropertyList(999, "WorkflowConsumptionList", "en{'Consumption'}de{'Verbrauch'}")]
         public List<ConsumptionModel> WorkflowConsumptionList
         {
             get
@@ -243,7 +266,7 @@ namespace gip.bso.manufacturing
 
         private List<PlanningMRItem<PlanningMRRequirements>> _WorkflowRequirementsList;
         /// <summary>Step 4 grid: open demand rows for RB materials.</summary>
-        [ACPropertyInfo(999, "WorkflowRequirementsList", "en{'Requirements'}de{'Bedarf'}")]
+        [ACPropertyList(999, "WorkflowRequirementsList", "en{'Requirements'}de{'Bedarf'}")]
         public List<PlanningMRItem<PlanningMRRequirements>> WorkflowRequirementsList
         {
             get
@@ -264,7 +287,7 @@ namespace gip.bso.manufacturing
 
         private List<PlanningMRItem<double>> _WorkflowProductionList;
         /// <summary>Step 5 grid: materials to produce (RB cons with enabled recipe).</summary>
-        [ACPropertyInfo(999, "WorkflowProductionList", "en{'Production'}de{'Produktion'}")]
+        [ACPropertyList(999, "WorkflowProductionList", "en{'Production'}de{'Produktion'}")]
         public List<PlanningMRItem<double>> WorkflowProductionList
         {
             get
@@ -298,7 +321,7 @@ namespace gip.bso.manufacturing
 
         private List<PlanningMRItem<double>> _WorkflowPurchaseList;
         /// <summary>Step 6 grid: materials to purchase (no enabled recipe).</summary>
-        [ACPropertyInfo(999, "WorkflowPurchaseList", "en{'Purchase'}de{'Bestellung'}")]
+        [ACPropertyList(999, "WorkflowPurchaseList", "en{'Purchase'}de{'Bestellung'}")]
         public List<PlanningMRItem<double>> WorkflowPurchaseList
         {
             get
@@ -331,7 +354,7 @@ namespace gip.bso.manufacturing
 
         private List<PlanningMRPos> _WorkflowTimeline;
         /// <summary>Step 7 grid: full timeline of the planning (read-only).</summary>
-        [ACPropertyInfo(999, "WorkflowTimeline", "en{'Timeline'}de{'Zeitstrahl'}")]
+        [ACPropertyList(999, "WorkflowTimeline", "en{'Timeline'}de{'Zeitstrahl'}")]
         public List<PlanningMRPos> WorkflowTimeline
         {
             get

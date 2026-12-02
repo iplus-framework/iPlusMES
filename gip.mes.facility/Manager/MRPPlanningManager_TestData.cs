@@ -181,7 +181,7 @@ namespace gip.mes.facility
         /// this returns ALL matching materials — including unflagged ones (procedure None) —
         /// so the grid can flag or unflag them directly.
         /// </summary>
-        public List<ProcedureMaterialModel> GetMaterialsForProcedure(DatabaseApp dbApp, string searchText, bool? isIntermediate, short? procedure = null)
+        public List<ProcedureMaterialModel> GetMaterialsForProcedure(DatabaseApp dbApp, string searchText, bool? isIntermediate, bool materialInOutorders, short? procedure = null)
         {
             string search = (searchText ?? "").Trim();
 
@@ -192,6 +192,11 @@ namespace gip.mes.facility
                 query = query.Where(m => m.IsIntermediate == isIntermediate.Value);
             if (search != "")
                 query = query.Where(m => m.MaterialNo.Contains(search) || m.MaterialName1.Contains(search));
+
+            if(materialInOutorders)
+            {
+                query = query.Where(c=>c.OutOrderPos_Material.Any());
+            }
 
             List<Material> materials = query.OrderBy(m => m.MaterialNo).ToList();
             return ToProcedureMaterialModels(dbApp, materials);
@@ -280,13 +285,15 @@ namespace gip.mes.facility
             // (RB materials, plus unflagged ones with sales history when flagging is enabled)
             bool includeUnflagged = flagMaterialsAsRB;
             bool useSelection = selectedMaterials != null && selectedMaterials.Count > 0;
-
+            short requierementBased = ProcedureRequirementBased;
+            short procedureNone = ProcedureNone;
+            Guid[] selectedMaterialIDs = selectedMaterials.Select(s => s.MaterialID).ToArray();
             var materialStatsQuery = dbApp.OutOrderPos
                 .Where(p => p.Material != null && p.TargetQuantityUOM > 0
                             && (useSelection
-                                ? selectedMaterials.Select(s => s.MaterialID).Contains(p.MaterialID)
-                                : (p.Material.MRPProcedureIndex == ProcedureRequirementBased
-                                    || (includeUnflagged && p.Material.MRPProcedureIndex == ProcedureNone))));
+                                ? selectedMaterialIDs.Contains(p.MaterialID)
+                                : (p.Material.MRPProcedureIndex == requierementBased
+                                    || (includeUnflagged && p.Material.MRPProcedureIndex == procedureNone))));
             var materialStats = materialStatsQuery
                 .GroupBy(p => new { p.MaterialID, p.Material.MaterialNo, p.Material.MaterialName1 })
                 .Select(g => new
@@ -313,8 +320,9 @@ namespace gip.mes.facility
             {
                 // convert every material used in the generated orders to RequirementBased
                 var usedIDs = materialStats.Select(s => s.MaterialID).ToList();
+                short procedureRequirementBased = ProcedureRequirementBased;
                 List<Material> toFlag = dbApp.Material
-                    .Where(m => usedIDs.Contains(m.MaterialID) && m.MRPProcedureIndex != ProcedureRequirementBased)
+                    .Where(m => usedIDs.Contains(m.MaterialID) && m.MRPProcedureIndex != procedureRequirementBased)
                     .ToList();
                 foreach (Material material in toFlag)
                 {
