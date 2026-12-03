@@ -13,7 +13,7 @@ using System.Linq;
 namespace gip.bso.manufacturing
 {
     [ACClassInfo(Const.PackName_VarioManufacturing, ConstApp.PlanningMR, Global.ACKinds.TACBSO, Global.ACStorableTypes.NotStorable, true, true, Const.QueryPrefix + PlanningMR.ClassName)]
-    public class BSOMRPPlanning : ACBSOvbNav
+    public partial class BSOMRPPlanning : ACBSOvbNav
     {
         #region const
 

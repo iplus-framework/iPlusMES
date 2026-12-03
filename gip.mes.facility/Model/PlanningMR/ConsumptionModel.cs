@@ -254,6 +254,16 @@ namespace gip.mes.facility
         [ACPropertyInfo(999, nameof(AllocatedQuantityUOM), "en{'Allocated Quantity (UOM)'}de{'Zugeordnete Menge (BME)'}")]
         public decimal AllocatedQuantityUOM { get; set; }
 
+        // ------------------------------------------------------------------
+        // Workflow (02.05 BOM cascade) — run-scoped values, not persisted
+        // ------------------------------------------------------------------
+
+        /// <summary>Workflow: quantity this run needs from this material (required demand + sub-order request).</summary>
+        public double RequiredQuantity { get; set; }
+
+        /// <summary>Workflow: 0 = planner selection (root order), 1..n = B2 deferred sub-order level.</summary>
+        public int FulfillmentLevel { get; set; }
+
         #endregion
 
         #region INotifyPropertyChanged
