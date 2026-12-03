@@ -1766,7 +1766,7 @@ namespace gip.mes.processapplication
             double? toleranceMinus,
             double? targetQuantity,
             bool isEndlessDosing,
-            bool thisDosingIsInTol,
+            ToleranceState thisDosingIsInTol,
             string comment = null)
         {
             MsgWithDetails collectedMessages = new MsgWithDetails();
@@ -1789,7 +1789,7 @@ namespace gip.mes.processapplication
                 {
                     MDProdOrderPartslistPosState posState;
                     // Falls in Toleranz oder Dosierung abgebrochen ohne Grund, dann beende Position
-                    if (thisDosingIsInTol
+                    if (thisDosingIsInTol >= ToleranceState.InTol
                         || dosingFuncResultState == PADosingAbortReason.CompCancelled
                         || dosingFuncResultState == PADosingAbortReason.EmptySourceEndBatchplan
                         || dosingFuncResultState == PADosingAbortReason.EndDosingThenDisThenNextComp
@@ -2115,7 +2115,7 @@ namespace gip.mes.processapplication
                     }
                     else if (dosingFuncResultState == PADosingAbortReason.EmptySourceEndBatchplan
                         || dosingFuncResultState == PADosingAbortReason.EmptySourceAbortAdjustOtherAndWait)
-                        needKompScaling = true;
+                        needKompScaling = NeedComponentScalingOnEmptySilo(collectedMessages, sender, e, wrapObject, dbApp, dosingPosRelation, dosingFuncResultState);
                     if (needKompScaling && !ScaleOtherComp && dosingPosRelation.ProdOrderBatch != null)
                     {
                         var queryOpenDosings = dosingPosRelation.ProdOrderBatch.ProdOrderPartslistPosRelation_ProdOrderBatch
@@ -2148,17 +2148,22 @@ namespace gip.mes.processapplication
             }
         }
 
+        protected virtual bool NeedComponentScalingOnEmptySilo(MsgWithDetails collectedMessages, IACPointNetBase sender, ACEventArgs e, IACObject wrapObject,
+            DatabaseApp dbApp, ProdOrderPartslistPosRelation dosingPosRelation, PADosingAbortReason dosingFuncResultState)
+        {
+            return true;
+        }
 
         public virtual MDProdOrderPartslistPosState OnReEvaluatePosState(MsgWithDetails collectedMessages, bool reEvaluatePosState, MDProdOrderPartslistPosState suggestedPosState,
                                                 IACPointNetBase sender, ACEventArgs e, IACObject wrapObject,
                                                 DatabaseApp dbApp, ProdOrderPartslistPosRelation dosingPosRelation, Facility outwardFacility,
                                                 PADosingAbortReason dosingFuncResultState, PAFDosing dosing,
                                                 string dis2SpecialDest, double? actualQuantity, double? tolerancePlus, double? toleranceMinus, double? targetQuantity,
-                                                bool isEndlessDosing, bool thisDosingIsInTol)
+                                                bool isEndlessDosing, ToleranceState thisDosingIsInTol)
         {
             MDProdOrderPartslistPosState posState = suggestedPosState;
             // Falls in Toleranz oder Dosierung abgebrochen ohne Grund, dann beende Position
-            if (thisDosingIsInTol
+            if (thisDosingIsInTol >= ToleranceState.InTol
                 || dosingFuncResultState == PADosingAbortReason.CompCancelled
                 || dosingFuncResultState == PADosingAbortReason.EmptySourceEndBatchplan
                 || dosingFuncResultState == PADosingAbortReason.EndDosingThenDisThenNextComp
@@ -2202,7 +2207,7 @@ namespace gip.mes.processapplication
                                                         DatabaseApp dbApp, ProdOrderPartslistPosRelation dosingPosRelation, Facility outwardFacility,
                                                         PADosingAbortReason dosingFuncResultState, PAFDosing dosing,
                                                         string dis2SpecialDest, double? actualQuantity, double? tolerancePlus, double? toleranceMinus, double? targetQuantity,
-                                                        bool isEndlessDosing, bool thisDosingIsInTol, Msg msg, MDProdOrderPartslistPosState posState, ref bool changePosState)
+                                                        bool isEndlessDosing, ToleranceState thisDosingIsInTol, Msg msg, MDProdOrderPartslistPosState posState, ref bool changePosState)
         {
             if (outwardFacility != null && outwardFacility.OrderPostingOnEmptying)
             {
@@ -2220,7 +2225,7 @@ namespace gip.mes.processapplication
                                     DatabaseApp dbApp, ProdOrderPartslistPosRelation dosingPosRelation, Facility outwardFacility,
                                     PADosingAbortReason dosingFuncResultState, PAFDosing dosing,
                                     string dis2SpecialDest, double? actualQuantity, double? tolerancePlus, double? toleranceMinus, double? targetQuantity,
-                                    bool isEndlessDosing, bool thisDosingIsInTol, Msg msg, ref MDProdOrderPartslistPosState posState, ref bool changePosState,
+                                    bool isEndlessDosing, ToleranceState thisDosingIsInTol, Msg msg, ref MDProdOrderPartslistPosState posState, ref bool changePosState,
                                     bool onEmptyingFacility = false,
                                     string comment = null)
         {
@@ -2296,7 +2301,7 @@ namespace gip.mes.processapplication
                             sender, e, wrapObject, dbApp, dosingPosRelation, outwardFacility, dosingFuncResultState, dosing, dis2SpecialDest,
                             actualQuantity, tolerancePlus, toleranceMinus, targetQuantity, isEndlessDosing, thisDosingIsInTol);
 
-                        if (ScaleOtherComp && !thisDosingIsInTol && dosingPosRelation.ProdOrderBatch != null)
+                        if (ScaleOtherComp && thisDosingIsInTol != ToleranceState.InTol && dosingPosRelation.ProdOrderBatch != null)
                         {
                             posState = DatabaseApp.s_cQry_GetMDProdOrderPosState(dbApp, MDProdOrderPartslistPosState.ProdOrderPartslistPosStates.Completed).FirstOrDefault();
                             //dosingPosRelation.MDProdOrderPartslistPosState = posState;
@@ -2375,7 +2380,7 @@ namespace gip.mes.processapplication
                                     DatabaseApp dbApp, ProdOrderPartslistPosRelation dosingPosRelation, Facility outwardFacility,
                                     PADosingAbortReason dosingFuncResultState, PAFDosing dosing,
                                     string dis2SpecialDest, double? actualQuantity, double? tolerancePlus, double? toleranceMinus, double? targetQuantity,
-                                    bool isEndlessDosing, bool thisDosingIsInTol, Msg msg, ref MDProdOrderPartslistPosState posState, ref bool changePosState,
+                                    bool isEndlessDosing, ToleranceState thisDosingIsInTol, Msg msg, ref MDProdOrderPartslistPosState posState, ref bool changePosState,
                                     bool onEmptyingFacility)
         {
         }
