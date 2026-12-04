@@ -2193,7 +2193,13 @@ namespace gip.mes.facility
                 {
                     if (StackCalculatorACClassList != null)
                     {
-                        _OutwardStackCalculatorType = StackCalculatorACClassList.ToArray().FirstOrDefault(c => c.ACIdentifier == StandardCalculator.ClassName);
+                        string classNameOfStandardCalculator = StandardCalculator.ClassName;
+                        FacilityManager currentFacilityManager = CurrentFacilityManager as FacilityManager;
+                        if (currentFacilityManager != null)
+                            classNameOfStandardCalculator = currentFacilityManager.GetStandardCalculatorClassName();
+                        if (string.IsNullOrEmpty(classNameOfStandardCalculator))
+                            classNameOfStandardCalculator = StandardCalculator.ClassName;
+                        _OutwardStackCalculatorType = StackCalculatorACClassList.FirstOrDefault(c => c.ACIdentifier == classNameOfStandardCalculator);
                         if (_OutwardStackCalculatorType == null)
                             _OutwardStackCalculatorType = StackCalculatorACClassList.FirstOrDefault();
                         return _OutwardStackCalculatorType;
@@ -2204,16 +2210,31 @@ namespace gip.mes.facility
             }
         }
 
+        [ThreadStatic]
+        private static IEnumerable<gip.core.datamodel.ACClass> _StackCalculatorACClassList;
+        private static object _StackCalculatorACClassListLock = new object();
         [ACPropertyInfo(9999)]
-        public IQueryable<gip.core.datamodel.ACClass> StackCalculatorACClassList
+        public IEnumerable<gip.core.datamodel.ACClass> StackCalculatorACClassList
         {
             get
             {
+                lock (_StackCalculatorACClassListLock)
+                {
+                    if (_StackCalculatorACClassList != null)
+                        return _StackCalculatorACClassList;
+                }
+
                 if (DatabaseApp == null)
                     return null;
+
                 using (ACMonitor.Lock(DatabaseApp.ContextIPlus.QueryLock_1X000))
                 {
-                    return s_cQry_StackCalculator(DatabaseApp.ContextIPlus);
+                    var stackCalculatorACClassList = s_cQry_StackCalculator(DatabaseApp.ContextIPlus).ToArray();
+                    lock (_StackCalculatorACClassListLock)
+                    {
+                        _StackCalculatorACClassList = stackCalculatorACClassList;
+                         return _StackCalculatorACClassList;
+                    }
                 }
             }
         }
