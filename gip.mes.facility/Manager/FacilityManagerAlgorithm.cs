@@ -1322,15 +1322,42 @@ namespace gip.mes.facility
         /// <summary>
         /// Nachbereitende Buchung zum Fall 3.1.:
         /// Nachdem der StackCalculator ermittelt hat, welche Chargen von einem reservierungspflichtigen Material abgebucht werden
-        /// und die Abgangsbuchung bereits ausgeführt worden ist, wird die Restmenge der abgebuchten, reservierten Chargen geprüft.
-        /// Liegt die Restmenge einer betroffenen Charge unterhalb des konfigurierten Wertes <see cref="ReservationZeroBookingTolerance"/> (in Mengeneinheit des Materials),
-        /// dann wird diese in einer separaten Nullbestandsbuchung auf 0 gebucht (analog zum PostingBehaviour ZeroStock*).
+        /// und die Abgangsbuchung bereits ausgeführt worden ist, wird die Restmenge der abgebuchten Chargen geprüft, deren Los
+        /// in der Produktionssauftragsposition reserviert ist (gleiche Quellen wie im StackCalculator: Reservierungen der
+        /// ProdOrderPartslistPos bzw. der PickingPos). Liegt die Restmenge einer betroffenen Charge unterhalb des konfigurierten
+        /// Wertes <see cref="ReservationZeroBookingTolerance"/> (in Mengeneinheit des Materials), dann wird diese in einer
+        /// separaten Nullbestandsbuchung auf 0 gebucht (analog zum PostingBehaviour ZeroStock*).
+        /// Bei Abgangsbuchungen, die nicht auf einen Produktionsverbrauch mit Losreservierung zurückgehen, erfolgt keine Nachbuchung.
         /// </summary>
         private Global.ACMethodResultState BookReservedChargesToZeroIfBelowTolerance(ACMethodBooking BP)
         {
             Global.ACMethodResultState bookingResult = Global.ACMethodResultState.Succeeded;
             double zeroBookingTolerance = ReservationZeroBookingTolerance;
             if ((zeroBookingTolerance <= double.Epsilon) || (BP == null))
+                return bookingResult;
+
+            // Nur Chargen berücksichtigen, deren Los in der Produktionssauftragsposition reserviert ist
+            // (gleiche Quellen wie im StackCalculator.InternCalculateInOut)
+            Guid[] reservedLots = null;
+            if (   (BP.PartslistPosRelation != null)
+                && (BP.PartslistPosRelation.SourceProdOrderPartslistPos != null)
+                && BP.PartslistPosRelation.SourceProdOrderPartslistPos.FacilityReservation_ProdOrderPartslistPos.Any())
+            {
+                reservedLots = BP.PartslistPosRelation.SourceProdOrderPartslistPos.FacilityReservation_ProdOrderPartslistPos
+                                    .Select(c => c.FacilityLotID.Value)
+                                    .ToArray();
+            }
+            else if ((BP.PickingPos != null)
+                && BP.PickingPos.FacilityReservation_PickingPos.Any())
+            {
+                reservedLots = BP.PickingPos.FacilityReservation_PickingPos
+                                    .Where(c => c.FacilityLotID.HasValue && !c.VBiACClassID.HasValue)
+                                    .Select(c => c.FacilityLotID.Value)
+                                    .ToArray();
+            }
+
+            // Kein Produktionsverbrauch auf reservierte Lose (bzw. keine Reservierung auf der Auftragsposition): keine Nullbestandsnachbuchung
+            if ((reservedLots == null) || (reservedLots.Length == 0))
                 return bookingResult;
 
             List<FacilityCharge> quantsForZeroBooking = new List<FacilityCharge>();
@@ -1341,20 +1368,10 @@ namespace gip.mes.facility
                     continue;
 
                 FacilityCharge outwardFacilityCharge = posting.OutwardFacilityCharge;
-                // Nur reservierte Chargen eines reservierungspflichtigen Materials, die bisher noch nicht auf Nullbestand gebucht worden sind
+                // Nur reservierte Chargen, die bisher noch nicht auf Nullbestand gebucht worden sind
                 if (outwardFacilityCharge.NotAvailable
                     || !outwardFacilityCharge.FacilityLotID.HasValue
-                    || outwardFacilityCharge.Material == null
-                    || !outwardFacilityCharge.Material.IsLotReservationNeeded)
-                    continue;
-
-                // Nur wenn auf dem Los, dem die Charge zugeordnet ist, eine Reservierung existiert, die noch nicht abgeschlossen ist
-                bool hasActiveReservation = BP.DatabaseApp.FacilityReservation
-                                                            .Where(c => (c.FacilityLotID == outwardFacilityCharge.FacilityLotID.Value)
-                                                                     && (c.ReservationStateIndex >= (short)GlobalApp.ReservationState.ObserveQuantity)
-                                                                     && (c.ReservationStateIndex < (short)GlobalApp.ReservationState.Finished))
-                                                            .Any();
-                if (!hasActiveReservation)
+                    || !reservedLots.Contains(outwardFacilityCharge.FacilityLotID.Value))
                     continue;
 
                 // Restmenge der Charge nach der Abgangsbuchung, gemessen in Mengeneinheit des Materials

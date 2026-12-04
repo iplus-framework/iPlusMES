@@ -47,6 +47,7 @@ namespace gip.mes.facility
         {
             InitModuleConstants();
             _ = RootStoreForVehicles;
+            _ = ReservationZeroBookingTolerance;
         }
 
         private ACPropertyConfigValue<int> _DayClosingDays;
