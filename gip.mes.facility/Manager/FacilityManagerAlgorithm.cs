@@ -1311,7 +1311,77 @@ namespace gip.mes.facility
         /// </summary>
         private Global.ACMethodResultState BookingOn_Facility_Material(ACMethodBooking BP)
         {
-            return BookingOn_Facility_Common(BP);
+            Global.ACMethodResultState bookingResult = BookingOn_Facility_Common(BP);
+            if ((bookingResult == Global.ACMethodResultState.Failed) || (bookingResult == Global.ACMethodResultState.Notpossible))
+                return bookingResult;
+
+            // Follow-Up-Buchung: Restmenge einer reservierten Charge nach der Abgangsbuchung auf Nullbestand buchen, falls diese unterhalb der konfigurierten Toleranz liegen
+            return BookReservedChargesToZeroIfBelowTolerance(BP);
+        }
+
+        /// <summary>
+        /// Nachbereitende Buchung zum Fall 3.1.:
+        /// Nachdem der StackCalculator ermittelt hat, welche Chargen von einem reservierungspflichtigen Material abgebucht werden
+        /// und die Abgangsbuchung bereits ausgeführt worden ist, wird die Restmenge der abgebuchten, reservierten Chargen geprüft.
+        /// Liegt die Restmenge einer betroffenen Charge unterhalb des konfigurierten Wertes <see cref="ReservationZeroBookingTolerance"/> (in Mengeneinheit des Materials),
+        /// dann wird diese in einer separaten Nullbestandsbuchung auf 0 gebucht (analog zum PostingBehaviour ZeroStock*).
+        /// </summary>
+        private Global.ACMethodResultState BookReservedChargesToZeroIfBelowTolerance(ACMethodBooking BP)
+        {
+            Global.ACMethodResultState bookingResult = Global.ACMethodResultState.Succeeded;
+            double zeroBookingTolerance = ReservationZeroBookingTolerance;
+            if ((zeroBookingTolerance <= double.Epsilon) || (BP == null))
+                return bookingResult;
+
+            List<FacilityCharge> quantsForZeroBooking = new List<FacilityCharge>();
+            foreach (FacilityBookingCharge posting in BP.CreatedPostings)
+            {
+                // Nur Abgangsbuchungen auf eine Charge berücksichtigen
+                if (posting.OutwardFacilityCharge == null)
+                    continue;
+
+                FacilityCharge outwardFacilityCharge = posting.OutwardFacilityCharge;
+                // Nur reservierte Chargen eines reservierungspflichtigen Materials, die bisher noch nicht auf Nullbestand gebucht worden sind
+                if (outwardFacilityCharge.NotAvailable
+                    || !outwardFacilityCharge.FacilityLotID.HasValue
+                    || outwardFacilityCharge.Material == null
+                    || !outwardFacilityCharge.Material.IsLotReservationNeeded)
+                    continue;
+
+                // Nur wenn auf dem Los, dem die Charge zugeordnet ist, eine Reservierung existiert, die noch nicht abgeschlossen ist
+                bool hasActiveReservation = BP.DatabaseApp.FacilityReservation
+                                                            .Where(c => (c.FacilityLotID == outwardFacilityCharge.FacilityLotID.Value)
+                                                                     && (c.ReservationStateIndex >= (short)GlobalApp.ReservationState.ObserveQuantity)
+                                                                     && (c.ReservationStateIndex < (short)GlobalApp.ReservationState.Finished))
+                                                            .Any();
+                if (!hasActiveReservation)
+                    continue;
+
+                // Restmenge der Charge nach der Abgangsbuchung, gemessen in Mengeneinheit des Materials
+                double remainingQuantityUOM = outwardFacilityCharge.StockQuantityUOM;
+                if ((remainingQuantityUOM > FacilityConst.C_ZeroStockCompare) && (remainingQuantityUOM <= zeroBookingTolerance))
+                {
+                    if (!quantsForZeroBooking.Contains(outwardFacilityCharge))
+                        quantsForZeroBooking.Add(outwardFacilityCharge);
+                }
+            }
+
+            foreach (FacilityCharge quantForZeroBooking in quantsForZeroBooking)
+            {
+                ACMethodBooking method = NewBookParamZeroStock(BP, quantForZeroBooking);
+                method.FacilityBooking = BP.FacilityBooking;
+                Global.ACMethodResultState bookingSubResult = BookingOn_FacilityCharge(method);
+                if ((bookingSubResult == Global.ACMethodResultState.Failed) || (bookingSubResult == Global.ACMethodResultState.Notpossible))
+                {
+                    BP.Merge(method.ValidMessage);
+                    return bookingSubResult;
+                }
+                else
+                {
+                    BP.FacilityBookings.Add(method);
+                }
+            }
+            return bookingResult;
         }
 
         /// <summary>
@@ -1937,6 +2007,11 @@ namespace gip.mes.facility
 
                         // Mache Stackbuchung
                         bookingResult = DoOutwardStackBooking(BP, stackItemListInOut, facilityOutwardChargeSubList);
+                        if ((bookingResult == Global.ACMethodResultState.Failed) || (bookingResult == Global.ACMethodResultState.Notpossible))
+                            return bookingResult;
+
+                        // Follow-Up-Buchung: Restmenge einer reservierten Charge nach der Abgangsbuchung auf Nullbestand buchen, falls diese unterhalb der konfigurierten Toleranz liegen
+                        bookingResult = BookReservedChargesToZeroIfBelowTolerance(BP);
                         if ((bookingResult == Global.ACMethodResultState.Failed) || (bookingResult == Global.ACMethodResultState.Notpossible))
                             return bookingResult;
 
