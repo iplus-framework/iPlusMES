@@ -32,8 +32,11 @@ namespace gip.bso.manufacturing
         {
             if (!base.ACInit(startChildMode))
                 return false;
-            _PlanningHorizonFrom = DateTime.Now.Date;
-            _PlanningHorizonTo = _PlanningHorizonFrom.AddDays(7);
+            // suggested period: Monday-Sunday of the current week (same convention as the test-data generator)
+            DateTime today = DateTime.Now.Date;
+            int daysSinceMonday = ((int)today.DayOfWeek - (int)DayOfWeek.Monday + 7) % 7;
+            _PlanningHorizonFrom = today.AddDays(-daysSinceMonday);
+            _PlanningHorizonTo = _PlanningHorizonFrom.AddDays(6);
 
             _ProdOrderManager = ACProdOrderManager.ACRefToServiceInstance(this);
             if (_ProdOrderManager == null)

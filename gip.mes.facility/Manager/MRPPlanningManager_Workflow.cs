@@ -39,7 +39,9 @@ namespace gip.mes.facility
         /// <summary>Sets the phase index and marks the planning updated.</summary>
         private void SetWorkflowPhase(DatabaseApp dbApp, PlanningMR planning, MRPPlanningPhaseEnum phase)
         {
-            planning.PlanningMRPhaseIndex = (short)phase;
+            // go through the enum property (not the raw index) so the cached phase caption resets
+            // and the UI (headline MRPPlanningPhaseName) gets PropertyChanged
+            planning.MRPPlanningPhase = phase;
             planning.UpdateName = WorkflowSimUser;
             planning.UpdateDate = DateTime.Now;
         }
@@ -104,7 +106,7 @@ namespace gip.mes.facility
                 planning.RangeFrom = rangeFrom.Date;
                 planning.RangeTo = rangeTo.Date;
                 planning.Comment = comment;
-                planning.PlanningMRPhaseIndex = (short)MRPPlanningPhaseEnum.PlanDefinition;
+                planning.MRPPlanningPhase = MRPPlanningPhaseEnum.PlanDefinition;
                 // root entity: legacy ObjectContext pattern (no parent navigation to attach through)
                 dbApp.PlanningMR.AddObject(planning);
 
@@ -226,6 +228,51 @@ namespace gip.mes.facility
         }
 
         /// <summary>
+        /// <summary>
+        /// Confirms the Define step (PlanDefinition -> MaterialSelection): persists the edited
+        /// planning name / range and advances the phase. This is the wizard's step-1 confirm.
+        /// </summary>
+        public MsgWithDetails ConfirmDefinePlanning(DatabaseApp dbApp, PlanningMR planning, string planningName, DateTime rangeFrom, DateTime rangeTo)
+        {
+            var msg = new MsgWithDetails();
+            try
+            {
+                if (planning == null)
+                {
+                    msg.AddDetailMessage(WorkflowError("Planning not found."));
+                    return msg;
+                }
+                if (planning.MRPPlanningPhase != MRPPlanningPhaseEnum.PlanDefinition)
+                {
+                    msg.AddDetailMessage(WorkflowError($"Phase is {planning.MRPPlanningPhase}; define confirm requires phase PlanDefinition."));
+                    return msg;
+                }
+                if (String.IsNullOrEmpty(planningName))
+                {
+                    msg.AddDetailMessage(WorkflowError("Planning name is required."));
+                    return msg;
+                }
+                if (rangeFrom.Date >= rangeTo.Date)
+                {
+                    msg.AddDetailMessage(WorkflowError("RangeFrom must be before RangeTo."));
+                    return msg;
+                }
+
+                planning.PlanningName = planningName;
+                planning.RangeFrom = rangeFrom.Date;
+                planning.RangeTo = rangeTo.Date;
+                SetWorkflowPhase(dbApp, planning, MRPPlanningPhaseEnum.MaterialSelection);
+                msg.AddDetailMessage(WorkflowSave(dbApp));
+                if (msg.IsSucceded())
+                    msg.AddDetailMessage(new Msg() { MessageLevel = eMsgLevel.Info, Message = $"Planning {planning.PlanningMRNo} defined, range {rangeFrom:dd.MM.yyyy}-{rangeTo:dd.MM.yyyy}." });
+            }
+            catch (Exception ex)
+            {
+                msg.AddDetailMessage(WorkflowError("ConfirmDefinePlanning failed: " + ex.GetBaseException().Message));
+            }
+            return msg;
+        }
+
         /// Selects materials into the planning (one PlanningMRCons per material + initial stock
         /// PlanningMRPos, legacy SetInitialPlanningMRPos). Only allowed in MaterialSelection phase.
         /// </summary>

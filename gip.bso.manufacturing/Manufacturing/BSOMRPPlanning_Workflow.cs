@@ -39,27 +39,120 @@ namespace gip.bso.manufacturing
                 .OrderByDescending(p => p.PlanningMRID)
                 .FirstOrDefault();
             if (created != null)
+            {
                 CurrentPlanningMR = created;
+                // enter the wizard on the new plan (phase 0 = PlanDefinition)
+                WizardPhase = MRPPlanningPhaseEnum.PlanDefinition;
+                ResetWorkflowLists();
+            }
             OnPropertyChanged(nameof(PlanningMRList));
         }
 
         public bool IsEnabledWorkflowCreatePlanning()
         {
-            return !BackgroundWorker.IsBusy && PlanningHorizonFrom < PlanningHorizonTo;
+            // creating a new planning while another one is being edited makes no sense
+            return !BackgroundWorker.IsBusy && WizardPhase == MRPPlanningPhaseEnum.None
+                && PlanningHorizonFrom < PlanningHorizonTo;
+        }
+
+        /// <summary>
+        /// Starts/continues the wizard on the planning selected in the Explorer: syncs the
+        /// visible WizardPhase from the plan's current phase and refreshes the step grids.
+        /// </summary>
+        [ACMethodInfo("WorkflowStartPlanning", "en{'Start planning (wizard)'}de{'Planung starten (Wizard)'}", 200)]
+        public void WorkflowStartPlanning()
+        {
+            if (!IsEnabledWorkflowStartPlanning())
+                return;
+            // the row clicked in the Explorer lands in SelectedPlanningMR; make it the current plan
+            if (CurrentPlanningMR == null)
+                CurrentPlanningMR = SelectedPlanningMR;
+            if (CurrentPlanningMR == null)
+                return;
+            WizardPhase = CurrentPlanningMR.MRPPlanningPhase;
+            ResetWorkflowLists();
+        }
+
+        /// <summary>Start is available only from the initial screen (no active wizard session) with a plan selected.</summary>
+        public bool IsEnabledWorkflowStartPlanning()
+        {
+            return !BackgroundWorker.IsBusy && WizardPhase == MRPPlanningPhaseEnum.None
+                && (CurrentPlanningMR != null || SelectedPlanningMR != null);
+        }
+
+        /// <summary>
+        /// Stops the wizard editing session (abort): hides the step area (WizardPhase = None)
+        /// and clears the step grids. The selected planning stays unchanged in the Explorer.
+        /// Unsaved field edits are discarded by the toolbar Undo, saved by the toolbar Save.
+        /// </summary>
+        [ACMethodInfo("WorkflowStopPlanning", "en{'Stop planning (wizard)'}de{'Planung beenden (Wizard)'}", 202)]
+        public void WorkflowStopPlanning()
+        {
+            if (!IsEnabledWorkflowStopPlanning())
+                return;
+            WizardPhase = MRPPlanningPhaseEnum.None;
+            ResetWorkflowLists();
+        }
+
+        /// <summary>Stop is available only while a wizard session is active (WizardPhase != None).</summary>
+        public bool IsEnabledWorkflowStopPlanning()
+        {
+            return !BackgroundWorker.IsBusy && WizardPhase != MRPPlanningPhaseEnum.None;
         }
 
         /// <summary>Selects the marked materials (MaterialSelection phase).</summary>
+        /// <summary>
+        /// Confirms the Define step: persists the edited name/range and advances the plan
+        /// PlanDefinition -> MaterialSelection (the wizard's step-1 confirm).
+        /// </summary>
+        [ACMethodInfo("WorkflowConfirmDefine", "en{'Confirm definition (wizard)'}de{'Definition bestätigen (Wizard)'}", 200)]
+        public void WorkflowConfirmDefine()
+        {
+            if (!IsEnabledWorkflowStep())
+                return;
+            MsgWithDetails msg = PlanningMRManager.ConfirmDefinePlanning(DatabaseApp, CurrentPlanningMR,
+                CurrentPlanningMR.PlanningName, CurrentPlanningMR.RangeFrom ?? DateTime.Now.Date, CurrentPlanningMR.RangeTo ?? DateTime.Now.Date.AddDays(1));
+            Messages.Msg(msg);
+            if (msg.IsSucceded())
+                ReloadWorkflowData();
+        }
+
+        public bool IsEnabledWorkflowConfirmDefine()
+        {
+            return IsEnabledWorkflowStep();
+        }
+
         [ACMethodInfo("WorkflowSelectMaterials", "en{'Confirm selection (wizard)'}de{'Auswahl bestätigen (Wizard)'}", 201)]
         public void WorkflowSelectMaterials()
         {
             if (!IsEnabledWorkflowStep())
                 return;
 
-            // material nos come from the wizard grid (WorkflowMaterialList binding)
-            MsgWithDetails msg = PlanningMRManager.SelectMaterials(DatabaseApp, CurrentPlanningMR, WorkflowSelectedMaterialNos.ToList());
+            // collect the marked rows straight from the grid (Selected checkboxes incl. Select-all);
+            // the WorkflowSelectedMaterialNos handoff stays as an explicit override when bound
+            List<string> materialNos = WorkflowSelectedMaterialNos != null && WorkflowSelectedMaterialNos.Length > 0
+                ? WorkflowSelectedMaterialNos.ToList()
+                : (WorkflowMaterialList ?? new List<PlanningMRItemStockRow>())
+                    .Where(r => r.Selected && r.Material != null)
+                    .Select(r => r.Material.MaterialNo)
+                    .ToList();
+            if (materialNos.Count == 0)
+            {
+                MsgWithDetails warn = new MsgWithDetails();
+                warn.AddDetailMessage(new Msg() { MessageLevel = eMsgLevel.Warning, Message = "No materials selected." });
+                Messages.Msg(warn);
+                return;
+            }
+
+            MsgWithDetails msg = PlanningMRManager.SelectMaterials(DatabaseApp, CurrentPlanningMR, materialNos);
             Messages.Msg(msg);
             if (msg.IsSucceded())
                 ReloadWorkflowData();
+        }
+
+        public bool IsEnabledWorkflowSelectMaterials()
+        {
+            return IsEnabledWorkflowStep();
         }
 
         public bool IsEnabledWorkflowStep()
@@ -81,6 +174,11 @@ namespace gip.bso.manufacturing
                 ReloadWorkflowData();
         }
 
+        public bool IsEnabledWorkflowConfirmConsumption()
+        {
+            return IsEnabledWorkflowStep();
+        }
+
         /// <summary>Confirms the marked demand rows (RequirementBased phase).</summary>
         [ACMethodInfo("WorkflowConfirmRequirements", "en{'Confirm requirements (wizard)'}de{'Bedarf bestätigen (Wizard)'}", 203)]
         public void WorkflowConfirmRequirements()
@@ -88,11 +186,27 @@ namespace gip.bso.manufacturing
             if (!IsEnabledWorkflowStep())
                 return;
 
-            System.Collections.Generic.List<PlanningMRItem<PlanningMRRequirements>> confirmed = WorkflowConfirmedRequirements;
+            // collect the rows marked in the grid and hand the typed payloads back to the BL
+            System.Collections.Generic.List<PlanningMRItem<PlanningMRRequirements>> confirmed =
+                WorkflowRequirementsList.Where(r => r.Selected && r.Material != null && r.Requirements != null)
+                    .Select(r => new PlanningMRItem<PlanningMRRequirements>
+                    {
+                        ConsumptionDate = r.ConsumptionDate,
+                        Material = r.Material,
+                        Selected = true,
+                        OpenPosCount = r.OpenPosCount,
+                        OpenPosInPeriodCount = r.OpenPosInPeriodCount,
+                        Item = r.Requirements
+                    }).ToList();
             MsgWithDetails msg = PlanningMRManager.ConfirmRequirements(DatabaseApp, CurrentPlanningMR, confirmed);
             Messages.Msg(msg);
             if (msg.IsSucceded())
                 ReloadWorkflowData();
+        }
+
+        public bool IsEnabledWorkflowConfirmRequirements()
+        {
+            return IsEnabledWorkflowStep();
         }
 
         /// <summary>
@@ -105,10 +219,29 @@ namespace gip.bso.manufacturing
             if (!IsEnabledWorkflowStep())
                 return;
 
+            // apply the recipes chosen in the grid combo (row.Partslist -> cons.DefaultPartslist)
+            if (WorkflowProductionList != null)
+            {
+                foreach (PlanningMRItemQuantityRow row in WorkflowProductionList)
+                {
+                    if (row?.Material == null || row.Partslist == null)
+                        continue;
+                    PlanningMRCons cons = CurrentPlanningMR.PlanningMRCons_PlanningMR
+                        .FirstOrDefault(c => c.MaterialID == row.Material.MaterialID && c.ConsumptionDate == row.ConsumptionDate);
+                    if (cons != null && cons.DefaultPartslist != row.Partslist)
+                        cons.DefaultPartslist = row.Partslist;
+                }
+            }
+
             MsgWithDetails msg = PlanningMRManager.ConfirmProductionFulfillment(DatabaseApp, CurrentPlanningMR, ProdOrderManager);
             Messages.Msg(msg);
             if (msg.IsSucceded())
                 ReloadWorkflowData();
+        }
+
+        public bool IsEnabledWorkflowConfirmProduction()
+        {
+            return IsEnabledWorkflowStep();
         }
 
         /// <summary>Confirms purchase fulfillment — one InOrder for all purchasable materials (FulfillmentInOrder phase).</summary>
@@ -122,6 +255,11 @@ namespace gip.bso.manufacturing
             Messages.Msg(msg);
             if (msg.IsSucceded())
                 ReloadWorkflowData();
+        }
+
+        public bool IsEnabledWorkflowConfirmPurchase()
+        {
+            return IsEnabledWorkflowStep();
         }
 
         /// <summary>Activates the planning — publishes all proposals (Finished phase).</summary>
@@ -139,6 +277,11 @@ namespace gip.bso.manufacturing
             Messages.Msg(msg);
             if (msg.IsSucceded())
                 ReloadWorkflowData();
+        }
+
+        public bool IsEnabledWorkflowActivatePlanning()
+        {
+            return IsEnabledWorkflowStep();
         }
 
         /// <summary>Deletes the planning with ALL its generated orders (cascade-safe, incl. BOM sub-orders).</summary>
@@ -159,6 +302,11 @@ namespace gip.bso.manufacturing
                 CurrentPlanningMR = null;
                 Search();
             }
+        }
+
+        public bool IsEnabledWorkflowDeletePlanning()
+        {
+            return IsEnabledWorkflowStep();
         }
 
         // ================================================================= Workflow helpers
@@ -196,13 +344,13 @@ namespace gip.bso.manufacturing
             // the WorkflowStepArea design shows only the step matching this phase.
             WizardPhase = CurrentPlanningMR != null
                 ? CurrentPlanningMR.MRPPlanningPhase
-                : MRPPlanningPhaseEnum.PlanDefinition;
+                : MRPPlanningPhaseEnum.None;
         }
 
         // ================================================================= Wizard phase (design visibility)
         // View-model mirror of CurrentPlanningMR.MRPPlanningPhase, used by the WorkflowStepArea
         // design with ObjectEqualsVisbilityConverter (same pattern as BSOBatchPlanScheduler.WizardPhase).
-        private MRPPlanningPhaseEnum _WizardPhase = MRPPlanningPhaseEnum.PlanDefinition;
+        private MRPPlanningPhaseEnum _WizardPhase = MRPPlanningPhaseEnum.None;
         [ACPropertyInfo(999, nameof(WizardPhase), "en{'Wizard phase'}de{'Wizard-Phase'}")]
         public MRPPlanningPhaseEnum WizardPhase
         {
@@ -217,20 +365,83 @@ namespace gip.bso.manufacturing
             }
         }
 
+        /// <summary>
+        /// Required quantity for the fulfillment grids: sums the demand deltas of the confirmed
+        /// demand rows (OutOrderPos / ProdOrderPartslistPos DifferenceQuantityUOM). Falls back to
+        /// the legacy formula |RequiredQuantityUOM| + EstimatedQuantityUOM when the cons has no
+        /// demand rows yet (legacy-calculated cons). The legacy cons fields alone stay 0 in the
+        /// wizard flow because only the legacy calculation writes them.
+        /// </summary>
+        private double GetRequiredQuantity(PlanningMRCons cons)
+        {
+            double demandSum = 0;
+            foreach (PlanningMRPos pos in cons.PlanningMRPos_PlanningMRCons)
+            {
+                if (pos.OutOrderPos != null)
+                    demandSum += Math.Abs(pos.OutOrderPos.DifferenceQuantityUOM);
+                else if (pos.ProdOrderPartslistPos != null)
+                    demandSum += Math.Abs(pos.ProdOrderPartslistPos.DifferenceQuantityUOM);
+            }
+            if (demandSum > 0)
+                return demandSum;
+            return Math.Abs(cons.RequiredQuantityUOM) + cons.EstimatedQuantityUOM;
+        }
+
         // ================================================================= Workflow list properties
         // Read models for the wizard grids. Each loads on demand (getter queries via the
         // manager read methods) and raises PropertyChanged on explicit refresh so the
         // grids follow the current phase's data.
 
-        private List<PlanningMRItem<double>> _WorkflowMaterialList;
+        private bool _SelectAllMaterials;
+        /// <summary>Header checkbox: selects/deselects every material row in the Step 2 grid.</summary>
+        [ACPropertyInfo(999, nameof(SelectAllMaterials), "en{'Select all'}de{'Alle auswählen'}")]
+        public bool SelectAllMaterials
+        {
+            get { return _SelectAllMaterials; }
+            set
+            {
+                if (_SelectAllMaterials == value)
+                    return;
+                _SelectAllMaterials = value;
+                if (WorkflowMaterialList != null)
+                {
+                    foreach (PlanningMRItemStockRow row in WorkflowMaterialList)
+                        row.Selected = value;
+                }
+                OnPropertyChanged();
+            }
+        }
+
+        private bool _SelectAllRequirements;
+        /// <summary>Header checkbox: selects/deselects every demand row in the Step 4 grid.</summary>
+        [ACPropertyInfo(999, nameof(SelectAllRequirements), "en{'Select all'}de{'Alle auswählen'}")]
+        public bool SelectAllRequirements
+        {
+            get { return _SelectAllRequirements; }
+            set
+            {
+                if (_SelectAllRequirements == value)
+                    return;
+                _SelectAllRequirements = value;
+                if (WorkflowRequirementsList != null)
+                {
+                    foreach (PlanningMRItemRequirementsRow row in WorkflowRequirementsList)
+                        row.Selected = value;
+                }
+                OnPropertyChanged();
+            }
+        }
+
+        private List<PlanningMRItemStockRow> _WorkflowMaterialList;
         /// <summary>Step 2 grid: selectable materials with stock + open OutOrder position counts.</summary>
         [ACPropertyList(999, "WorkflowMaterialList", "en{'Materials'}de{'Material'}")]
-        public List<PlanningMRItem<double>> WorkflowMaterialList
+        public List<PlanningMRItemStockRow> WorkflowMaterialList
         {
             get
             {
                 if (_WorkflowMaterialList == null && CurrentPlanningMR != null)
-                    _WorkflowMaterialList = PlanningMRManager.GetSelectableMaterials(DatabaseApp, CurrentPlanningMR);
+                    _WorkflowMaterialList = PlanningMRManager.GetSelectableMaterials(DatabaseApp, CurrentPlanningMR)
+                        .Select(PlanningMRItemStockRow.From).ToList();
                 return _WorkflowMaterialList;
             }
             set
@@ -264,15 +475,16 @@ namespace gip.bso.manufacturing
             }
         }
 
-        private List<PlanningMRItem<PlanningMRRequirements>> _WorkflowRequirementsList;
+        private List<PlanningMRItemRequirementsRow> _WorkflowRequirementsList;
         /// <summary>Step 4 grid: open demand rows for RB materials.</summary>
         [ACPropertyList(999, "WorkflowRequirementsList", "en{'Requirements'}de{'Bedarf'}")]
-        public List<PlanningMRItem<PlanningMRRequirements>> WorkflowRequirementsList
+        public List<PlanningMRItemRequirementsRow> WorkflowRequirementsList
         {
             get
             {
                 if (_WorkflowRequirementsList == null && CurrentPlanningMR != null)
-                    _WorkflowRequirementsList = PlanningMRManager.CalculateRequirements(DatabaseApp, CurrentPlanningMR);
+                    _WorkflowRequirementsList = PlanningMRManager.CalculateRequirements(DatabaseApp, CurrentPlanningMR)
+                        .Select(PlanningMRItemRequirementsRow.From).ToList();
                 return _WorkflowRequirementsList;
             }
             set
@@ -285,10 +497,10 @@ namespace gip.bso.manufacturing
             }
         }
 
-        private List<PlanningMRItem<double>> _WorkflowProductionList;
+        private List<PlanningMRItemQuantityRow> _WorkflowProductionList;
         /// <summary>Step 5 grid: materials to produce (RB cons with enabled recipe).</summary>
         [ACPropertyList(999, "WorkflowProductionList", "en{'Production'}de{'Produktion'}")]
-        public List<PlanningMRItem<double>> WorkflowProductionList
+        public List<PlanningMRItemQuantityRow> WorkflowProductionList
         {
             get
             {
@@ -299,12 +511,14 @@ namespace gip.bso.manufacturing
                                     && c.Material.MRPProcedureIndex == (short)MRPProcedure.RequirementBased
                                     && c.DefaultPartslist != null
                                     && c.DefaultPartslist.IsEnabled)
-                        .Select(c => new PlanningMRItem<double>
+                        .Select(c => new PlanningMRItemQuantityRow
                         {
                             Material = c.Material,
                             ConsumptionDate = c.ConsumptionDate,
-                            Item = Math.Abs(c.RequiredQuantityUOM) + c.EstimatedQuantityUOM
+                            Quantity = GetRequiredQuantity(c),
+                            Partslist = c.DefaultPartslist   // preselected recipe (user can change in the grid combo)
                         })
+                        .Where(r => r.Quantity > 0)   // only materials with actual demand (web parity)
                         .ToList();
                 }
                 return _WorkflowProductionList;
@@ -319,10 +533,10 @@ namespace gip.bso.manufacturing
             }
         }
 
-        private List<PlanningMRItem<double>> _WorkflowPurchaseList;
+        private List<PlanningMRItemQuantityRow> _WorkflowPurchaseList;
         /// <summary>Step 6 grid: materials to purchase (no enabled recipe).</summary>
         [ACPropertyList(999, "WorkflowPurchaseList", "en{'Purchase'}de{'Bestellung'}")]
-        public List<PlanningMRItem<double>> WorkflowPurchaseList
+        public List<PlanningMRItemQuantityRow> WorkflowPurchaseList
         {
             get
             {
@@ -332,12 +546,14 @@ namespace gip.bso.manufacturing
                         .Where(c => c.Material != null
                                     && c.Material.MRPProcedureIndex == (short)MRPProcedure.RequirementBased
                                     && (c.DefaultPartslist == null || !c.DefaultPartslist.IsEnabled))
-                        .Select(c => new PlanningMRItem<double>
+                        .Select(c => new PlanningMRItemQuantityRow
                         {
                             Material = c.Material,
                             ConsumptionDate = c.ConsumptionDate,
-                            Item = Math.Abs(c.RequiredQuantityUOM) + c.EstimatedQuantityUOM
+                            Quantity = GetRequiredQuantity(c),
+                            Partslist = c.DefaultPartslist   // preselected recipe (user can change in the grid combo)
                         })
+                        .Where(r => r.Quantity > 0)   // only materials with actual demand (web parity)
                         .ToList();
                 }
                 return _WorkflowPurchaseList;

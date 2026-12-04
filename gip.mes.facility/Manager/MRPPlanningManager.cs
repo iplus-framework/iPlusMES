@@ -1028,6 +1028,43 @@ namespace gip.mes.facility
                 mRPResult.NotDetectedPartnerInOrder.DistributorOrderNo = "";
                 mRPResult.NotDetectedPartnerInOrder.TargetDeliveryDate = mRPResult.NotDetectedPartnerInOrder.InOrderDate;
 
+                // The InOrder requires a distributor (FK_InOrder_CompanyID). Pick a fallback company
+                // because the wizard creates the order without a partner selection (ported from the
+                // mrp-playground fallback cascade): IsDistributor first, then IsCustomer, then any
+                // company already used on orders, then any company at all. The planner can change
+                // the distributor in the purchase dialog afterwards.
+                Guid? distributorCompanyID = databaseApp.Company
+                    .Where(c => c.IsDistributor && c.IsActive)
+                    .Select(c => (Guid?)c.CompanyID)
+                    .FirstOrDefault();
+                if (distributorCompanyID == null)
+                {
+                    distributorCompanyID = databaseApp.Company
+                        .Where(c => c.IsCustomer && c.IsActive)
+                        .Select(c => (Guid?)c.CompanyID)
+                        .FirstOrDefault();
+                }
+                if (distributorCompanyID == null)
+                {
+                    distributorCompanyID = databaseApp.InOrder
+                        .Select(o => (Guid?)o.DistributorCompanyID)
+                        .FirstOrDefault();
+                }
+                if (distributorCompanyID == null)
+                {
+                    distributorCompanyID = databaseApp.OutOrder
+                        .Select(o => (Guid?)o.CustomerCompanyID)
+                        .FirstOrDefault();
+                }
+                if (distributorCompanyID == null)
+                {
+                    distributorCompanyID = databaseApp.Company
+                        .Select(c => (Guid?)c.CompanyID)
+                        .FirstOrDefault();
+                }
+                if (distributorCompanyID != null)
+                    mRPResult.NotDetectedPartnerInOrder.DistributorCompanyID = distributorCompanyID.Value;
+
                 databaseApp.InOrder.AddObject(mRPResult.NotDetectedPartnerInOrder);
             }
 
