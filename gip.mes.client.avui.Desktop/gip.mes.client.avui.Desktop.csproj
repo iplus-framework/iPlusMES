@@ -16,6 +16,10 @@
   <ItemGroup>
     <PackageReference Include="SkiaSharp.NativeAssets.Linux" />
     <PackageReference Include="ReactiveUI" />
+    <!-- Native SNI for the forked iPlus.Microsoft.Data.SqlClient (its package is missing
+         the transitive dependency; without this, opening a SqlConnection throws
+         DllNotFoundException for Microsoft.Data.SqlClient.SNI.dll). -->
+    <PackageReference Include="Microsoft.Data.SqlClient.SNI.runtime" />
     <PackageReference Include="ReactiveUI.Avalonia" Condition="'$(UseAvaloniaFork)' == 'False'" />
     <PackageReference Include="ReactiveUI.Avalonia" Condition="'$(UseAvaloniaFork)' == 'True'" GeneratePathProperty="true">
       <ExcludeAssets>compile;build;buildTransitive;analyzers</ExcludeAssets>

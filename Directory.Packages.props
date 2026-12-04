@@ -2,5 +2,9 @@
   <Import Project="..\iPlus\Directory.Packages.props" />
   <ItemGroup>
     <PackageVersion Include="Microsoft.PowerShell.SDK" Version="7.5.2" />
+    <!-- iPlus.Microsoft.Data.SqlClient 7.1.1-iplus.3 P/Invokes Microsoft.Data.SqlClient.SNI.dll
+         but its published nuspec is missing the dependency on the native SNI package, so it must
+         be referenced here (version per the fork's own Directory.Packages.props SniVersion). -->
+    <PackageVersion Include="Microsoft.Data.SqlClient.SNI.runtime" Version="7.1.0" />
   </ItemGroup>
 </Project>
