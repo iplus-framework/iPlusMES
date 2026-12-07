@@ -545,8 +545,9 @@ namespace gip.bso.manufacturing
                 {
                     _WorkflowPurchaseList = CurrentPlanningMR.PlanningMRCons_PlanningMR
                         .Where(c => c.Material != null
-                                    && c.Material.MRPProcedureIndex == (short)MRPProcedure.RequirementBased
-                                    && (c.DefaultPartslist == null || !c.DefaultPartslist.IsEnabled))
+                                    && !c.Material.IsIntermediate
+                                    && (c.DefaultPartslist == null || !c.DefaultPartslist.IsEnabled)
+                                    && (c.Material.Partslist_Material == null || !c.Material.Partslist_Material.Any(pl => pl.IsEnabled && pl.DeleteDate == null)))
                         .Select(c => new PlanningMRItemQuantityRow
                         {
                             Material = c.Material,
