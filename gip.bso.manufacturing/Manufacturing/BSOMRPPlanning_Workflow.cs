@@ -219,17 +219,17 @@ namespace gip.bso.manufacturing
             if (!IsEnabledWorkflowStep())
                 return;
 
-            // apply the recipes chosen in the grid combo (row.Partslist -> cons.DefaultPartslist)
+            // apply the recipes chosen in the grid combo (row.SelectedPartslist -> cons.DefaultPartslist)
             if (WorkflowProductionList != null)
             {
                 foreach (PlanningMRItemQuantityRow row in WorkflowProductionList)
                 {
-                    if (row?.Material == null || row.Partslist == null)
+                    if (row?.Material == null || row.SelectedPartslist == null)
                         continue;
                     PlanningMRCons cons = CurrentPlanningMR.PlanningMRCons_PlanningMR
                         .FirstOrDefault(c => c.MaterialID == row.Material.MaterialID && c.ConsumptionDate == row.ConsumptionDate);
-                    if (cons != null && cons.DefaultPartslist != row.Partslist)
-                        cons.DefaultPartslist = row.Partslist;
+                    if (cons != null && cons.DefaultPartslist != row.SelectedPartslist)
+                        cons.DefaultPartslist = row.SelectedPartslist;
                 }
             }
 
@@ -516,7 +516,8 @@ namespace gip.bso.manufacturing
                             Material = c.Material,
                             ConsumptionDate = c.ConsumptionDate,
                             Quantity = GetRequiredQuantity(c),
-                            Partslist = c.DefaultPartslist   // preselected recipe (user can change in the grid combo)
+                            SelectedPartslist = c.DefaultPartslist,   // preselected recipe (user can change in the grid combo)
+                            PartslistList = GetEnabledRecipes(c.Material.MaterialNo)
                         })
                         .Where(r => r.Quantity > 0)   // only materials with actual demand (web parity)
                         .ToList();
@@ -550,8 +551,7 @@ namespace gip.bso.manufacturing
                         {
                             Material = c.Material,
                             ConsumptionDate = c.ConsumptionDate,
-                            Quantity = GetRequiredQuantity(c),
-                            Partslist = c.DefaultPartslist   // preselected recipe (user can change in the grid combo)
+                            Quantity = GetRequiredQuantity(c)
                         })
                         .Where(r => r.Quantity > 0)   // only materials with actual demand (web parity)
                         .ToList();
@@ -590,6 +590,114 @@ namespace gip.bso.manufacturing
         }
 
         /// <summary>Resets all wizard grids so their getters re-query on next binding.</summary>
+        // Paired ACPropertySelected properties for every workflow grid (grid binds SelectedXxx,
+        // the list resolves via the shared ACPropertyList group name — BSOBatchPlanScheduler pattern).
+
+        private PlanningMRItemStockRow _SelectedWorkflowMaterial;
+        /// <summary>Selected row of WorkflowMaterialList.</summary>
+        [ACPropertySelected(999, "WorkflowMaterialList", "en{'Materials'}de{'Material'}")]
+        public PlanningMRItemStockRow SelectedWorkflowMaterial
+        {
+            get { return _SelectedWorkflowMaterial; }
+            set
+            {
+                if (_SelectedWorkflowMaterial != value)
+                {
+                    _SelectedWorkflowMaterial = value;
+                    OnPropertyChanged(nameof(SelectedWorkflowMaterial));
+                }
+            }
+        }
+
+        private ConsumptionModel _SelectedWorkflowConsumption;
+        /// <summary>Selected row of WorkflowConsumptionList.</summary>
+        [ACPropertySelected(999, "WorkflowConsumptionList", "en{'Consumption'}de{'Verbrauch'}")]
+        public ConsumptionModel SelectedWorkflowConsumption
+        {
+            get { return _SelectedWorkflowConsumption; }
+            set
+            {
+                if (_SelectedWorkflowConsumption != value)
+                {
+                    _SelectedWorkflowConsumption = value;
+                    OnPropertyChanged(nameof(SelectedWorkflowConsumption));
+                }
+            }
+        }
+
+        private PlanningMRItemRequirementsRow _SelectedWorkflowRequirements;
+        /// <summary>Selected row of WorkflowRequirementsList.</summary>
+        [ACPropertySelected(999, "WorkflowRequirementsList", "en{'Requirements'}de{'Bedarf'}")]
+        public PlanningMRItemRequirementsRow SelectedWorkflowRequirements
+        {
+            get { return _SelectedWorkflowRequirements; }
+            set
+            {
+                if (_SelectedWorkflowRequirements != value)
+                {
+                    _SelectedWorkflowRequirements = value;
+                    OnPropertyChanged(nameof(SelectedWorkflowRequirements));
+                }
+            }
+        }
+
+        private PlanningMRItemQuantityRow _SelectedWorkflowProduction;
+        /// <summary>Selected row of WorkflowProductionList.</summary>
+        [ACPropertySelected(999, "WorkflowProductionList", "en{'Production'}de{'Produktion'}")]
+        public PlanningMRItemQuantityRow SelectedWorkflowProduction
+        {
+            get { return _SelectedWorkflowProduction; }
+            set
+            {
+                if (_SelectedWorkflowProduction != value)
+                {
+                    _SelectedWorkflowProduction = value;
+                    OnPropertyChanged(nameof(SelectedWorkflowProduction));
+                }
+            }
+        }
+
+        private PlanningMRItemQuantityRow _SelectedWorkflowPurchase;
+        /// <summary>Selected row of WorkflowPurchaseList.</summary>
+        [ACPropertySelected(999, "WorkflowPurchaseList", "en{'Purchase'}de{'Bestellung'}")]
+        public PlanningMRItemQuantityRow SelectedWorkflowPurchase
+        {
+            get { return _SelectedWorkflowPurchase; }
+            set
+            {
+                if (_SelectedWorkflowPurchase != value)
+                {
+                    _SelectedWorkflowPurchase = value;
+                    OnPropertyChanged(nameof(SelectedWorkflowPurchase));
+                }
+            }
+        }
+
+        private PlanningMRPos _SelectedWorkflowTimeline;
+        /// <summary>Selected row of WorkflowTimeline.</summary>
+        [ACPropertySelected(999, "WorkflowTimeline", "en{'Timeline'}de{'Zeitstrahl'}")]
+        public PlanningMRPos SelectedWorkflowTimeline
+        {
+            get { return _SelectedWorkflowTimeline; }
+            set
+            {
+                if (_SelectedWorkflowTimeline != value)
+                {
+                    _SelectedWorkflowTimeline = value;
+                    OnPropertyChanged(nameof(SelectedWorkflowTimeline));
+                }
+            }
+        }
+
+        /// <summary>Enabled recipes of a material for the grid combo (mirrors legacy SetDefaultRecipe query: Material + IsEnabled, version DESC).</summary>
+        private List<Partslist> GetEnabledRecipes(string materialNo)
+        {
+            return DatabaseApp.Partslist
+                .Where(pl => pl.Material.MaterialNo == materialNo && pl.IsEnabled && pl.DeleteDate == null)
+                .OrderByDescending(c => c.PartslistVersion)
+                .ToList();
+        }
+
         private void ResetWorkflowLists()
         {
             _WorkflowMaterialList = null;
@@ -598,6 +706,12 @@ namespace gip.bso.manufacturing
             _WorkflowProductionList = null;
             _WorkflowPurchaseList = null;
             _WorkflowTimeline = null;
+            SelectedWorkflowMaterial = null;
+            SelectedWorkflowConsumption = null;
+            SelectedWorkflowRequirements = null;
+            SelectedWorkflowProduction = null;
+            SelectedWorkflowPurchase = null;
+            SelectedWorkflowTimeline = null;
             OnPropertyChanged(nameof(WorkflowMaterialList));
             OnPropertyChanged(nameof(WorkflowConsumptionList));
             OnPropertyChanged(nameof(WorkflowRequirementsList));

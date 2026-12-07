@@ -1,6 +1,7 @@
 ﻿using gip.core.datamodel;
 using gip.mes.datamodel;
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 
@@ -100,20 +101,24 @@ namespace gip.mes.facility
         [ACPropertyInfo(999, nameof(Quantity), ConstApp.TargetQuantity)]
         public double Quantity { get; set; }
 
-        private Partslist _Partslist;
+        private Partslist _SelectedPartslist;
         /// <summary>Recipe chosen for this row (grid combo column); written to cons.DefaultPartslist on confirm.</summary>
-        [ACPropertyInfo(999, nameof(Partslist), ConstApp.BOM)]
-        public Partslist Partslist
+        [ACPropertySelected(999, "Partslist", ConstApp.BOM)]
+        public Partslist SelectedPartslist
         {
-            get { return _Partslist; }
+            get { return _SelectedPartslist; }
             set
             {
-                if (_Partslist == value)
+                if (_SelectedPartslist == value)
                     return;
-                _Partslist = value;
-                OnPropertyChanged(nameof(Partslist));
+                _SelectedPartslist = value;
+                OnPropertyChanged(nameof(SelectedPartslist));
             }
         }
+
+        /// <summary>Enabled recipes of this row's material (grid combo list, legacy filter: Material + IsEnabled, version DESC).</summary>
+        [ACPropertyList(999, "Partslist", "en{'Recipes'}de{'Rezepturen'}")]
+        public List<Partslist> PartslistList { get; set; }
 
         public static PlanningMRItemQuantityRow From(PlanningMRItem<double> item)
         {

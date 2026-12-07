@@ -513,6 +513,28 @@ namespace gip.mes.facility
         /// Guards: max depth 5, hard stop at 100 orders per run.
         /// Legacy DoFulfillmentProduction stays untouched (old dialogs keep using it).
         /// </summary>
+        /// <summary>
+        /// Required quantity for a cons row, derived from the entities the wizard actually writes:
+        /// sum of |DifferenceQuantityUOM| over demand PlanningMRPos rows (OutOrderPos / component
+        /// ProdOrderPartslistPos; Difference = Actual − Target, open positions contribute the full
+        /// target). Falls back to the legacy formula |RequiredQuantityUOM| + EstimatedQuantityUOM
+        /// (legacy CalculateByResults fields) when the cons has no demand rows.
+        /// </summary>
+        public double GetRequiredQuantity(PlanningMRCons cons)
+        {
+            double demandSum = 0;
+            foreach (PlanningMRPos pos in cons.PlanningMRPos_PlanningMRCons)
+            {
+                if (pos.OutOrderPos != null)
+                    demandSum += Math.Abs(pos.OutOrderPos.DifferenceQuantityUOM);
+                else if (pos.ProdOrderPartslistPos != null)
+                    demandSum += Math.Abs(pos.ProdOrderPartslistPos.DifferenceQuantityUOM);
+            }
+            if (demandSum > 0)
+                return demandSum;
+            return Math.Abs(cons.RequiredQuantityUOM) + cons.EstimatedQuantityUOM;
+        }
+
         public MsgWithDetails ConfirmProductionFulfillment(DatabaseApp dbApp, PlanningMR planning, ACProdOrderManager prodOrderManager)
         {
             var msg = new MsgWithDetails();
@@ -546,7 +568,7 @@ namespace gip.mes.facility
                         PlanningMRCons = cons,
                         MRPProcedureEnumValue = cons.Material.MRPProcedure
                     };
-                    consumptionModel.RequiredQuantity = Math.Abs(cons.RequiredQuantityUOM) + cons.EstimatedQuantityUOM;
+                    consumptionModel.RequiredQuantity = GetRequiredQuantity(cons);
                     consumptionModel.FulfillmentLevel = 0;
                     if (consumptionModel.RequiredQuantity > 0)
                         queue.Enqueue(consumptionModel);
@@ -770,7 +792,7 @@ namespace gip.mes.facility
                 int posCount = 0;
                 foreach (PlanningMRCons cons in purchaseCons)
                 {
-                    double requiredQuantity = Math.Abs(cons.RequiredQuantityUOM) + cons.EstimatedQuantityUOM;
+                    double requiredQuantity = GetRequiredQuantity(cons);
                     if (requiredQuantity <= 0)
                         continue;
 

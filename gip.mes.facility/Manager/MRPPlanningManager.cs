@@ -390,6 +390,7 @@ namespace gip.mes.facility
                     .Where(pl =>
                         pl.Material.MaterialNo == consumptionModel.PlanningMRCons.Material.MaterialNo
                         && pl.IsEnabled
+                        && pl.DeleteDate == null
                     )
                     .OrderByDescending(c => c.PartslistVersion)
                     .ToList();
