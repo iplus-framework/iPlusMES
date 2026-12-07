@@ -9,7 +9,7 @@ namespace gip.mes.facility
 {
     [ACClassInfo(Const.PackName_VarioManufacturing, ConstApp.PlanningMR, Global.ACKinds.TPARole, Global.ACStorableTypes.NotStorable, false, false)]
 
-    public class MRPPlanningManager : PARole
+    public partial class MRPPlanningManager : PARole
     {
         #region const
         public const string C_DefaultServiceACIdentifier = "MRPPlanningManager";
