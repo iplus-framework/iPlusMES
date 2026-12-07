@@ -994,11 +994,37 @@ CompiledQuery.Compile<DatabaseApp, Guid, Guid, Guid?, bool, IQueryable<FacilityC
         {
             IEnumerable<FacilityCharge> charges = s_cQry_GetFacilityCharge(dbApp, facilityChargeID);
 
-            if (FacilityChargeUsageValidation != FacilityChargeUsageValidationEnum.None)
+            if (FacilityChargeUsageValidation != FacilityChargeUsageValidationEnum.None || FacilityChargeExpirationValidation != FacilityChargeExpirationValidationEnum.None)
             {
                 FacilityCharge charge = charges.FirstOrDefault();
                 if (charge != null)
                 {
+                    if (FacilityChargeExpirationValidation != FacilityChargeExpirationValidationEnum.None)
+                    {
+                        DateTime? expDate = charge.ExpirationDate ?? charge.FacilityLot?.ExpirationDate;
+                        if (expDate.HasValue && expDate.Value.Date < DateTime.Today)
+                        {
+                            if (FacilityChargeExpirationValidation == FacilityChargeExpirationValidationEnum.Prohibited)
+                            {
+                                // Info50117
+                                // FacilityManager
+                                // The expiration date ({0}) for this quant has passed. Usage of expired quants is prohibited.
+                                // Das Verfallsdatum ({0}) dieses Quants ist abgelaufen. Die Verwendung abgelaufener Quante ist nicht zulässig.
+                                Msg msg = new Msg(this, eMsgLevel.Info, nameof(FacilityManager), nameof(GetFacilityChargesUsageRule), 1080, "Info50117", eMsgButton.OK, expDate.Value.ToShortDateString());
+                                return (charges, msg);
+                            }
+                            else if (FacilityChargeExpirationValidation == FacilityChargeExpirationValidationEnum.Warning)
+                            {
+                                // Question50134
+                                // FacilityManager
+                                // The expiration date ({0}) for this quant has passed. Are you sure that you want to continue with this quant?
+                                // Das Verfallsdatum ({0}) dieses Quants ist abgelaufen. Sind Sie sicher, dass Sie mit diesem Quant fortfahren möchten?
+                                Msg msg = new Msg(this, eMsgLevel.Question, nameof(FacilityManager), nameof(GetFacilityChargesUsageRule), 1081, "Question50134", eMsgButton.YesNo, expDate.Value.ToShortDateString());
+                                return (charges, msg);
+                            }
+                        }
+                    }
+
                     Facility facility = charge.Facility;
 
                     if (FacilityChargeUsageValidation == FacilityChargeUsageValidationEnum.FIFO || FacilityChargeUsageValidation == FacilityChargeUsageValidationEnum.FIFOForced)

@@ -38,6 +38,7 @@ namespace gip.mes.facility
             _RootStoreForVehicles = new ACPropertyConfigValue<string>(this, "RootStoreForVehicles", "");
             _DisplayMaterialOfQuant = new ACPropertyConfigValue<bool>(this, nameof(DisplayMaterialOfQuant), false);
             _FacilityChargeUsageValidation = new ACPropertyConfigValue<FacilityChargeUsageValidationEnum>(this, nameof(FacilityChargeUsageValidation), FacilityChargeUsageValidationEnum.None);
+            _FacilityChargeExpirationValidation = new ACPropertyConfigValue<FacilityChargeExpirationValidationEnum>(this, nameof(FacilityChargeExpirationValidation), FacilityChargeExpirationValidationEnum.None);
             _ZeroToleranceCheckMode = new ACPropertyConfigValue<ZeroToleranceCheckModeEnum>(this, nameof(ZeroToleranceCheckMode), ZeroToleranceCheckModeEnum.Direct);
             CreateModuleConstants();
         }
@@ -410,6 +411,20 @@ namespace gip.mes.facility
             set
             {
                 _FacilityChargeUsageValidation.ValueT = value;
+            }
+        }
+
+        private ACPropertyConfigValue<FacilityChargeExpirationValidationEnum> _FacilityChargeExpirationValidation;
+        [ACPropertyConfig("en{'Expiration validation for scanned LOT (quant)'}de{'Verfallsvalidierung für gescannte LOT (Quant)'}")]
+        public FacilityChargeExpirationValidationEnum FacilityChargeExpirationValidation
+        {
+            get
+            {
+                return _FacilityChargeExpirationValidation.ValueT;
+            }
+            set
+            {
+                _FacilityChargeExpirationValidation.ValueT = value;
             }
         }
 
