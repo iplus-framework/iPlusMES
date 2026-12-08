@@ -992,9 +992,38 @@ CompiledQuery.Compile<DatabaseApp, Guid, Guid, Guid?, bool, IQueryable<FacilityC
 
         public virtual (IEnumerable<FacilityCharge> FacilityCharges, Msg Message) GetFacilityChargesUsageRule(DatabaseApp dbApp, Guid facilityChargeID)
         {
-            IEnumerable<FacilityCharge> charges = s_cQry_GetFacilityCharge(dbApp, facilityChargeID);
+            return GetFacilityChargesUsageRule(dbApp, facilityChargeID, this.FacilityChargeUsageValidation, this.FacilityChargeExpirationValidation);
+        }
 
-            if (FacilityChargeUsageValidation != FacilityChargeUsageValidationEnum.None || FacilityChargeExpirationValidation != FacilityChargeExpirationValidationEnum.None)
+        public virtual (IEnumerable<FacilityCharge> FacilityCharges, Msg Message) GetFacilityChargesUsageRule(
+            DatabaseApp dbApp, 
+            Guid facilityChargeID, 
+            FacilityChargeUsageValidationEnum facilityChargeUsageValidation, 
+            FacilityChargeExpirationValidationEnum facilityChargeExpirationValidation)
+        {
+            IEnumerable<FacilityCharge> charges = null;
+            if (dbApp != null)
+            {
+                charges = s_cQry_GetFacilityCharge(dbApp, facilityChargeID);
+            }
+            return GetFacilityChargesUsageRule(charges, facilityChargeUsageValidation, facilityChargeExpirationValidation);
+        }
+
+        public virtual (IEnumerable<FacilityCharge> FacilityCharges, Msg Message) GetFacilityChargesUsageRule(
+            FacilityCharge charge, 
+            FacilityChargeUsageValidationEnum facilityChargeUsageValidation, 
+            FacilityChargeExpirationValidationEnum facilityChargeExpirationValidation)
+        {
+            FacilityCharge[] charges = charge != null ? new FacilityCharge[] { charge } : new FacilityCharge[0];
+            return GetFacilityChargesUsageRule((IEnumerable<FacilityCharge>)charges, facilityChargeUsageValidation, facilityChargeExpirationValidation);
+        }
+
+        public virtual (IEnumerable<FacilityCharge> FacilityCharges, Msg Message) GetFacilityChargesUsageRule(
+            IEnumerable<FacilityCharge> charges, 
+            FacilityChargeUsageValidationEnum facilityChargeUsageValidation, 
+            FacilityChargeExpirationValidationEnum facilityChargeExpirationValidation)
+        {
+            if (facilityChargeUsageValidation != FacilityChargeUsageValidationEnum.None || facilityChargeExpirationValidation != FacilityChargeExpirationValidationEnum.None)
             {
                 FacilityCharge charge = charges.FirstOrDefault();
                 if (charge != null)
@@ -1004,14 +1033,14 @@ CompiledQuery.Compile<DatabaseApp, Guid, Guid, Guid?, bool, IQueryable<FacilityC
                     bool isExpProhibited = false;
                     bool isExpWarning = false;
 
-                    if (FacilityChargeExpirationValidation != FacilityChargeExpirationValidationEnum.None)
+                    if (facilityChargeExpirationValidation != FacilityChargeExpirationValidationEnum.None)
                     {
                         expDate = charge.ExpirationDate ?? charge.FacilityLot?.ExpirationDate;
                         if (expDate.HasValue && expDate.Value.Date < DateTime.Today)
                         {
                             isExpired = true;
-                            isExpProhibited = FacilityChargeExpirationValidation == FacilityChargeExpirationValidationEnum.Prohibited;
-                            isExpWarning = FacilityChargeExpirationValidation == FacilityChargeExpirationValidationEnum.Warning;
+                            isExpProhibited = facilityChargeExpirationValidation == FacilityChargeExpirationValidationEnum.Prohibited;
+                            isExpWarning = facilityChargeExpirationValidation == FacilityChargeExpirationValidationEnum.Warning;
                         }
                     }
 
@@ -1023,15 +1052,15 @@ CompiledQuery.Compile<DatabaseApp, Guid, Guid, Guid?, bool, IQueryable<FacilityC
                     Msg seqWarningMsg = null;
 
                     Facility facility = charge.Facility;
-                    if (facility != null && FacilityChargeUsageValidation != FacilityChargeUsageValidationEnum.None)
+                    if (facility != null && facilityChargeUsageValidation != FacilityChargeUsageValidationEnum.None)
                     {
-                        if (FacilityChargeUsageValidation == FacilityChargeUsageValidationEnum.FIFO || FacilityChargeUsageValidation == FacilityChargeUsageValidationEnum.FIFOForced)
+                        if (facilityChargeUsageValidation == FacilityChargeUsageValidationEnum.FIFO || facilityChargeUsageValidation == FacilityChargeUsageValidationEnum.FIFOForced)
                         {
                             expectedFC = facility.FacilityCharge_Facility.Where(c => c.MaterialID == charge.MaterialID && !c.NotAvailable).OrderBy(o => o.FillingDate).FirstOrDefault();
                             if (expectedFC != null && charge.FacilityChargeID != expectedFC.FacilityChargeID)
                             {
                                 isSeqViolated = true;
-                                isSeqForced = FacilityChargeUsageValidation == FacilityChargeUsageValidationEnum.FIFOForced;
+                                isSeqForced = facilityChargeUsageValidation == FacilityChargeUsageValidationEnum.FIFOForced;
                                 isSeqWarning = !isSeqForced;
 
                                 // Info50113
@@ -1047,13 +1076,13 @@ CompiledQuery.Compile<DatabaseApp, Guid, Guid, Guid?, bool, IQueryable<FacilityC
                                 seqWarningMsg = new Msg(this, eMsgLevel.Question, nameof(FacilityManager), nameof(GetFacilityChargesUsageRule), 1019, "Question50131", eMsgButton.YesNo);
                             }
                         }
-                        else if (FacilityChargeUsageValidation == FacilityChargeUsageValidationEnum.LIFO || FacilityChargeUsageValidation == FacilityChargeUsageValidationEnum.LIFOForced)
+                        else if (facilityChargeUsageValidation == FacilityChargeUsageValidationEnum.LIFO || facilityChargeUsageValidation == FacilityChargeUsageValidationEnum.LIFOForced)
                         {
                             expectedFC = facility.FacilityCharge_Facility.Where(c => c.MaterialID == charge.MaterialID && !c.NotAvailable).OrderByDescending(o => o.FillingDate).FirstOrDefault();
                             if (expectedFC != null && charge.FacilityChargeID != expectedFC.FacilityChargeID)
                             {
                                 isSeqViolated = true;
-                                isSeqForced = FacilityChargeUsageValidation == FacilityChargeUsageValidationEnum.LIFOForced;
+                                isSeqForced = facilityChargeUsageValidation == FacilityChargeUsageValidationEnum.LIFOForced;
                                 isSeqWarning = !isSeqForced;
 
                                 // Info50115
@@ -1069,13 +1098,13 @@ CompiledQuery.Compile<DatabaseApp, Guid, Guid, Guid?, bool, IQueryable<FacilityC
                                 seqWarningMsg = new Msg(this, eMsgLevel.Default, nameof(FacilityManager), nameof(GetFacilityChargesUsageRule), 1041, "Question50132", eMsgButton.YesNo);
                             }
                         }
-                        else if (FacilityChargeUsageValidation == FacilityChargeUsageValidationEnum.ExpirationFirst || FacilityChargeUsageValidation == FacilityChargeUsageValidationEnum.ExpirationFirstForced)
+                        else if (facilityChargeUsageValidation == FacilityChargeUsageValidationEnum.ExpirationFirst || facilityChargeUsageValidation == FacilityChargeUsageValidationEnum.ExpirationFirstForced)
                         {
                             expectedFC = facility.FacilityCharge_Facility.Where(c => c.MaterialID == charge.MaterialID && !c.NotAvailable).OrderBy(o => o.FacilityLot?.ExpirationDate ?? DateTime.MaxValue).FirstOrDefault();
                             if (expectedFC != null && charge.FacilityChargeID != expectedFC.FacilityChargeID)
                             {
                                 isSeqViolated = true;
-                                isSeqForced = FacilityChargeUsageValidation == FacilityChargeUsageValidationEnum.ExpirationFirstForced;
+                                isSeqForced = facilityChargeUsageValidation == FacilityChargeUsageValidationEnum.ExpirationFirstForced;
                                 isSeqWarning = !isSeqForced;
 
                                 // Info50116
