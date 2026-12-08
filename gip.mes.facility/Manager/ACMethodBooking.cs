@@ -2141,7 +2141,13 @@ namespace gip.mes.facility
                 {
                     if (StackCalculatorACClassList != null)
                     {
-                        _InwardStackCalculatorType = StackCalculatorACClassList.ToArray().FirstOrDefault(c => c.ACIdentifier == StandardCalculator.ClassName);
+                        string classNameOfStandardCalculator = StandardCalculator.ClassName;
+                        FacilityManager currentFacilityManager = CurrentFacilityManager as FacilityManager;
+                        if (currentFacilityManager != null)
+                            classNameOfStandardCalculator = currentFacilityManager.GetStandardCalculatorClassName();
+                        if (string.IsNullOrEmpty(classNameOfStandardCalculator))
+                            classNameOfStandardCalculator = StandardCalculator.ClassName;
+                        _InwardStackCalculatorType = StackCalculatorACClassList.FirstOrDefault(c => c.ACIdentifier == classNameOfStandardCalculator);
                         if (_InwardStackCalculatorType == null)
                             _InwardStackCalculatorType = StackCalculatorACClassList.FirstOrDefault();
                         return _InwardStackCalculatorType;
