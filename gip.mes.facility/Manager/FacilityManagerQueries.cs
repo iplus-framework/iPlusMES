@@ -1095,7 +1095,7 @@ CompiledQuery.Compile<DatabaseApp, Guid, Guid, Guid?, bool, IQueryable<FacilityC
                                 // FacilityManager
                                 // This is not the youngest quant for this material in this storage place. Are you sure that you want to continue with this quant?
                                 // Dies ist nicht das jüngste Quant für dieses Material auf diesem Lagerplatz. Sind Sie sicher, dass Sie mit diesem Quant fortfahren möchten?
-                                seqWarningMsg = new Msg(this, eMsgLevel.Default, nameof(FacilityManager), nameof(GetFacilityChargesUsageRule), 1041, "Question50132", eMsgButton.YesNo);
+                                seqWarningMsg = new Msg(this, eMsgLevel.Question, nameof(FacilityManager), nameof(GetFacilityChargesUsageRule), 1041, "Question50132", eMsgButton.YesNo);
                             }
                         }
                         else if (facilityChargeUsageValidation == FacilityChargeUsageValidationEnum.ExpirationFirst || facilityChargeUsageValidation == FacilityChargeUsageValidationEnum.ExpirationFirstForced)
@@ -1117,7 +1117,7 @@ CompiledQuery.Compile<DatabaseApp, Guid, Guid, Guid?, bool, IQueryable<FacilityC
                                 // FacilityManager
                                 // This is not the quant with the earliest expiration date for this material in this storage place. Are you sure that you want to continue with this quant?
                                 // Dies ist nicht das Quant mit dem frühesten Verfallsdatum für dieses Material auf diesem Lagerplatz. Sind Sie sicher, dass Sie mit diesem Quant fortfahren möchten?
-                                seqWarningMsg = new Msg(this, eMsgLevel.Default, nameof(FacilityManager), nameof(GetFacilityChargesUsageRule), 1074, "Question50133", eMsgButton.YesNo);
+                                seqWarningMsg = new Msg(this, eMsgLevel.Question, nameof(FacilityManager), nameof(GetFacilityChargesUsageRule), 1074, "Question50133", eMsgButton.YesNo);
                             }
                         }
                     }
