@@ -296,6 +296,15 @@ namespace gip.bso.manufacturing
                     AccessPrimary.Selected = value;
                     OnPropertyChanged();
                     LoadPlanningDetails();
+                    // Finished plans open their results view (timeline / generated ProdOrders / InOrders
+                    // tabs) immediately — no wizard start needed. Active plans keep the explicit start.
+                    if (value != null
+                        && value.PlanningMRPhaseIndex >= (short)MRPPlanningPhaseEnum.Finished
+                        && WizardPhase == MRPPlanningPhaseEnum.None)
+                    {
+                        WizardPhase = MRPPlanningPhaseEnum.Finished;
+                        ResetWorkflowLists();
+                    }
                 }
             }
         }
