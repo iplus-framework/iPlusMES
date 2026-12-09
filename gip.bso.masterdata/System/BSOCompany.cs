@@ -188,7 +188,7 @@ namespace gip.bso.masterdata
 
                     if (BSOCompanyMaterialOverview_Child != null && BSOCompanyMaterialOverview_Child.Value != null)
                     {
-                        BSOCompanyMaterialOverview_Child.Value.CurrentCompany =  value;
+                        BSOCompanyMaterialOverview_Child.Value.CurrentCompany = value;
                         BSOCompanyMaterialOverview_Child.Value.Search();
                     }
                 }
@@ -755,7 +755,19 @@ namespace gip.bso.masterdata
             {
                 if (CurrentCompany == null)
                     return null;
-                return CurrentCompany.CompanyMaterial_Company.Where(c => c.CMTypeIndex == (short)GlobalApp.CompanyMaterialTypes.MaterialMapping).ToList();
+                return
+                    CurrentCompany
+                    .CompanyMaterial_Company
+                    .Where(c =>
+                        c.CMTypeIndex == (short)GlobalApp.CompanyMaterialTypes.MaterialMapping
+                        && (
+                                string.IsNullOrEmpty(FilterCompanyMaterials) 
+                                || c.CompanyMaterialNo.Contains(FilterCompanyMaterials) 
+                                || c.CompanyMaterialName.Contains(FilterCompanyMaterials) 
+                                || c.Material.MaterialNo.Contains(FilterCompanyMaterials)
+                                || c.Material.MaterialName1.Contains(FilterCompanyMaterials)
+                           )
+                    ).ToList();
             }
         }
 
@@ -1395,7 +1407,26 @@ namespace gip.bso.masterdata
                     }
                 }
                 _FindCompanyWithCMaterialNo = value;
-                OnPropertyChanged("FindCompanyWithCMaterialNo");
+                OnPropertyChanged();
+            }
+        }
+
+        private string _FilterCompanyMaterials;
+        [ACPropertyInfo(700, "", "Filter Company materials'}de{'Unternehmensmaterial filtrieren'}")]
+        public string FilterCompanyMaterials
+        {
+            get
+            {
+                return _FilterCompanyMaterials;
+            }
+            set
+            {
+                if (_FilterCompanyMaterials != value)
+                {
+                    _FilterCompanyMaterials = value;
+                    OnPropertyChanged(nameof(CompanyMaterialList));
+                }
+                OnPropertyChanged();
             }
         }
 

@@ -102,8 +102,6 @@ namespace gip.mes.archiver
 
         protected override string CreateACProgramDirectory(IACObject acProgram, string exportPath)
         {
-            string exportPathWithDate = exportPath;
-
             VD.ACProgram acProgramVB = acProgram as VD.ACProgram;
             if (acProgramVB == null && acProgram is ACProgram)
                 return base.CreateACProgramDirectory(acProgram, exportPath);
@@ -111,31 +109,42 @@ namespace gip.mes.archiver
             if (acProgramVB == null)
                 return null;
 
-            Tuple<string, DateTime> prodOrder = GetProdOrderProgramNoAndInsertDate(acProgramVB);
-
-            if (prodOrder == null)
-                return null;
-
-            DateTime prodOrderInsertDate = prodOrder.Item2;
-            exportPathWithDate = exportPath + "\\" + prodOrderInsertDate.Year;
-
-            if (!Directory.Exists(exportPathWithDate))
-                Directory.CreateDirectory(exportPathWithDate);
-
-            exportPathWithDate = string.Format("{0}\\{1:00}", exportPathWithDate, prodOrderInsertDate.Month);
-            if (!Directory.Exists(exportPathWithDate))
-                Directory.CreateDirectory(exportPathWithDate);
-
-            string acProgramDirPath = string.Format("{0}\\ProdOrderProgramNo({1})ACProgram({2})", exportPathWithDate, prodOrder.Item1, acProgramVB.ProgramNo);
-            if (File.Exists(acProgramDirPath + ".zip"))
+            try
             {
-                File.Delete(acProgramDirPath + ".zip");
-                //AddAlarm("ArchivePrograms(1)", string.Format("File {0}.zip already exist!!!", acProgramFolderName));
-                //return null;
+                Tuple<string, DateTime> prodOrder = GetProdOrderProgramNoAndInsertDate(acProgramVB);
+
+                if (prodOrder == null)
+                    return null;
+
+                DateTime prodOrderInsertDate = prodOrder.Item2;
+                string exportPathWithDate = Path.Combine(exportPath, prodOrderInsertDate.Year.ToString());
+
+                if (!Directory.Exists(exportPathWithDate))
+                    Directory.CreateDirectory(exportPathWithDate);
+
+                exportPathWithDate = Path.Combine(exportPathWithDate, prodOrderInsertDate.Month.ToString("00"));
+                if (!Directory.Exists(exportPathWithDate))
+                    Directory.CreateDirectory(exportPathWithDate);
+
+                string acProgramDirPath = Path.Combine(exportPathWithDate, string.Format("ProdOrderProgramNo({0})ACProgram({1})", prodOrder.Item1, acProgramVB.ProgramNo));
+                string acProgramZipPath = Path.ChangeExtension(acProgramDirPath, ".zip");
+                if (File.Exists(acProgramZipPath))
+                {
+                    File.Delete(acProgramZipPath);
+                    //AddAlarm("ArchivePrograms(1)", string.Format("File {0}.zip already exist!!!", acProgramFolderName));
+                    //return null;
+                }
+                if (!Directory.Exists(acProgramDirPath))
+                    Directory.CreateDirectory(acProgramDirPath);
+                return acProgramDirPath;
             }
-            if (!Directory.Exists(acProgramDirPath))
-                Directory.CreateDirectory(acProgramDirPath);
-            return acProgramDirPath;
+            catch (Exception ec)
+            {
+                Msg msg = new Msg(ec.Message, this, eMsgLevel.Exception, ClassName, nameof(CreateACProgramDirectory), 138);
+                AddAlarm(PropNameExportAlarm, msg);
+                Messages.LogException(ClassName, nameof(CreateACProgramDirectory), ec.Message);
+                return null;
+            }
         }
 
         private Tuple<string, DateTime> GetProdOrderProgramNoAndInsertDate(VD.ACProgram acProgram)
@@ -161,7 +170,7 @@ namespace gip.mes.archiver
             if (exportPath == null)
                 return;
 
-            string filePath = string.Format("{0}\\OrderLog.xml", exportPath);
+            string filePath = Path.Combine(exportPath, "OrderLog.xml");
             if (File.Exists(filePath))
             {
                 File.Delete(filePath);
@@ -237,7 +246,7 @@ namespace gip.mes.archiver
             if (exportPath == null)
                 return;
 
-            string filePath = string.Format("{0}\\OperationLog.xml", exportPath);
+            string filePath = Path.Combine(exportPath, "OperationLog.xml");
             if (File.Exists(filePath))
             {
                 File.Delete(filePath);
@@ -336,7 +345,7 @@ namespace gip.mes.archiver
             if (paFileCyclicExport == null)
                 return;
 
-            string pathWithDate = string.Format("{0}\\{1}\\{2:00}", paFileCyclicExport.Path, prodOrderInsertDate.Year, prodOrderInsertDate.Month);
+            string pathWithDate = Path.Combine(paFileCyclicExport.Path, prodOrderInsertDate.Year.ToString(), prodOrderInsertDate.Month.ToString("00"));
 
             if (!Directory.Exists(pathWithDate))
             {
@@ -356,7 +365,7 @@ namespace gip.mes.archiver
 
         private void ProcessArchiveFile(string targetFilePath, string defaultArchivePath)
         {
-            string targetDirPath = targetFilePath.Replace(".zip", "");
+            string targetDirPath = Path.ChangeExtension(targetFilePath, null);
             if (!Directory.Exists(targetDirPath))
             {
                 Directory.CreateDirectory(targetDirPath);
@@ -494,7 +503,6 @@ namespace gip.mes.archiver
             if (paFileCyclicExport == null)
                 return;
 
-            string pathWithDate = String.Format("{0}\\{1}\\{2:00}", paFileCyclicExport.Path, prodOrderInsertDate.Year, prodOrderInsertDate.Month);
             ACProgram acProgram = null;
             VD.ACProgram acProgramVB = null;
             using (Database db = new core.datamodel.Database())

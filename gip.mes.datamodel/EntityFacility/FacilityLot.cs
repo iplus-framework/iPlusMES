@@ -159,6 +159,65 @@ namespace gip.mes.datamodel
         }
         #endregion
 
+        #region Additional Properties
+
+        #region Additional Properties -> Related Company 
+        private bool _relatedCompanyLoaded;
+        private Company _RelatedCompany;
+        protected Company RelatedCompany
+        {
+            get
+            {
+                if (!_relatedCompanyLoaded && Material != null)
+                {
+                    _relatedCompanyLoaded = true;
+                    _RelatedCompany =
+                        Material
+                        .CompanyMaterial_Material
+                        .OrderByDescending(c => c.InsertDate)
+                        .Select(c => c.Company)
+                        .FirstOrDefault();
+                }
+                return _RelatedCompany;
+            }
+        }
+
+        private string _CompanyNo;
+        [ACPropertyInfo(500, nameof(CompanyNo), ConstApp.CompanyNo)]
+        public string CompanyNo
+        {
+            get
+            {
+                if (_CompanyNo != null)
+                    return _CompanyNo;
+                if (RelatedCompany != null)
+                    _CompanyNo = RelatedCompany.CompanyNo;
+                if (_CompanyNo == null)
+                    _CompanyNo = "";
+                return _CompanyNo;
+            }
+        }
+
+        private string _CompanyName;
+        [ACPropertyInfo(501, nameof(CompanyName), ConstApp.CompanyName)]
+        public string CompanyName
+        {
+            get
+            {
+                if (_CompanyName != null)
+                    return _CompanyName;
+                if (RelatedCompany != null)
+                    _CompanyName = RelatedCompany.CompanyName;
+                if (_CompanyName == null)
+                    _CompanyName = "";
+                return _CompanyName;
+            }
+        }
+
+        #endregion
+
+        #endregion
+
         #region Cloning
         public object Clone(bool withReferences)
         {
