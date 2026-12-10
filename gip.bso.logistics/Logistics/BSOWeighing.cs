@@ -109,6 +109,174 @@ namespace gip.bso.logistics.Logistics
             }
         }
 
+        #region BSO->ACProperty-> Filter -> Weighing data
+
+        public const string cEWeighingIdentNrProperty = nameof(Weighing.IdentNr);
+        [ACPropertyInfo(999, "Filter", "en{'Weighing-ID'}de{'Wägeidentnr.'}")]
+        public string FilterIdentNr
+        {
+            get
+            {
+                return AccessPrimary.NavACQueryDefinition.GetSearchValue<string>(cEWeighingIdentNrProperty);
+            }
+            set
+            {
+                string tmp = AccessPrimary.NavACQueryDefinition.GetSearchValue<string>(cEWeighingIdentNrProperty);
+                if (tmp != value)
+                {
+                    AccessPrimary.NavACQueryDefinition.SetSearchValue<string>(cEWeighingIdentNrProperty, value);
+                    OnPropertyChanged();
+                }
+            }
+        }
+
+        public const string cEWeighingIdentNr2Property = nameof(Weighing.IdentNr2);
+        [ACPropertyInfo(999, "Filter", "en{'Weighing-ID2'}de{'Wägeidentnr.2'}")]
+        public string FilterIdentNr2
+        {
+            get
+            {
+                return AccessPrimary.NavACQueryDefinition.GetSearchValue<string>(cEWeighingIdentNr2Property);
+            }
+            set
+            {
+                string tmp = AccessPrimary.NavACQueryDefinition.GetSearchValue<string>(cEWeighingIdentNr2Property);
+                if (tmp != value)
+                {
+                    AccessPrimary.NavACQueryDefinition.SetSearchValue<string>(cEWeighingIdentNr2Property, value);
+                    OnPropertyChanged();
+                }
+            }
+        }
+
+        public const string cEWeighingStartDateProperty = nameof(Weighing.StartDate);
+        [ACPropertyInfo(999, "Filter", "en{'Start weighing from'}de{'Start Wägung von'}")]
+        public DateTime? FilterStartDate
+        {
+            get
+            {
+                string tmp = AccessPrimary.NavACQueryDefinition.GetSearchValue<string>(cEWeighingStartDateProperty, Global.LogicalOperators.greaterThanOrEqual);
+                if (String.IsNullOrEmpty(tmp))
+                    return null;
+                return AccessPrimary.NavACQueryDefinition.GetSearchValue<DateTime>(cEWeighingStartDateProperty, Global.LogicalOperators.greaterThanOrEqual);
+            }
+            set
+            {
+                string tmp = AccessPrimary.NavACQueryDefinition.GetSearchValue<string>(cEWeighingStartDateProperty, Global.LogicalOperators.greaterThanOrEqual);
+                if (String.IsNullOrEmpty(tmp))
+                {
+                    if (value.HasValue)
+                    {
+                        AccessPrimary.NavACQueryDefinition.SetSearchValue<DateTime>(cEWeighingStartDateProperty, Global.LogicalOperators.greaterThanOrEqual, value.Value);
+                        OnPropertyChanged();
+                    }
+                }
+                else
+                {
+                    if (value.HasValue)
+                    {
+                        DateTime tmpdt = AccessPrimary.NavACQueryDefinition.GetSearchValue<DateTime>(cEWeighingStartDateProperty, Global.LogicalOperators.greaterThanOrEqual);
+                        if (tmpdt != value.Value)
+                        {
+                            AccessPrimary.NavACQueryDefinition.SetSearchValue(cEWeighingStartDateProperty, Global.LogicalOperators.greaterThanOrEqual, value.Value);
+                            OnPropertyChanged();
+                        }
+                    }
+                    else
+                    {
+                        AccessPrimary.NavACQueryDefinition.SetSearchValue(cEWeighingStartDateProperty, Global.LogicalOperators.greaterThanOrEqual, "");
+                        OnPropertyChanged();
+                    }
+                }
+            }
+        }
+
+        public const string cEWeighingEndDateProperty = nameof(Weighing.EndDate);
+        [ACPropertyInfo(999, "Filter", "en{'End weighing to'}de{'Ende Wägung bis'}")]
+        public DateTime? FilterEndDate
+        {
+            get
+            {
+                string tmp = AccessPrimary.NavACQueryDefinition.GetSearchValue<string>(cEWeighingEndDateProperty, Global.LogicalOperators.lessThanOrEqual);
+                if (String.IsNullOrEmpty(tmp))
+                    return null;
+                return AccessPrimary.NavACQueryDefinition.GetSearchValue<DateTime>(cEWeighingEndDateProperty, Global.LogicalOperators.lessThanOrEqual);
+            }
+            set
+            {
+                string tmp = AccessPrimary.NavACQueryDefinition.GetSearchValue<string>(cEWeighingEndDateProperty, Global.LogicalOperators.lessThanOrEqual);
+                if (String.IsNullOrEmpty(tmp))
+                {
+                    if (value.HasValue)
+                    {
+                        AccessPrimary.NavACQueryDefinition.SetSearchValue<DateTime>(cEWeighingEndDateProperty, Global.LogicalOperators.lessThanOrEqual, value.Value);
+                        OnPropertyChanged();
+                    }
+                }
+                else
+                {
+                    if (value.HasValue)
+                    {
+                        DateTime tmpdt = AccessPrimary.NavACQueryDefinition.GetSearchValue<DateTime>(cEWeighingEndDateProperty, Global.LogicalOperators.lessThanOrEqual);
+                        if (tmpdt != value.Value)
+                        {
+                            AccessPrimary.NavACQueryDefinition.SetSearchValue(cEWeighingEndDateProperty, Global.LogicalOperators.lessThanOrEqual, value.Value);
+                            OnPropertyChanged();
+                        }
+                    }
+                    else
+                    {
+                        AccessPrimary.NavACQueryDefinition.SetSearchValue(cEWeighingEndDateProperty, Global.LogicalOperators.lessThanOrEqual, "");
+                        OnPropertyChanged();
+                    }
+                }
+            }
+        }
+
+        #endregion
+
+        #region BSO->ACProperty-> Filter -> Scale
+        // The scale (VBiACClassID) references an ACClass in the IPlus-Context, therefore
+        // these filters cannot be applied through the query definition and are evaluated
+        // in _AccessPrimary_NavSearchExecuting instead.
+        private string _FilterACUrlComponent;
+        [ACPropertyInfo(999, "Filter", "en{'Scale (ACUrl)'}de{'Waage (ACUrl)'}")]
+        public string FilterACUrlComponent
+        {
+            get
+            {
+                return _FilterACUrlComponent;
+            }
+            set
+            {
+                if (_FilterACUrlComponent != value)
+                {
+                    _FilterACUrlComponent = value;
+                    OnPropertyChanged();
+                }
+            }
+        }
+
+        private string _FilterACCaption;
+        [ACPropertyInfo(999, "Filter", "en{'Scale'}de{'Waage'}")]
+        public string FilterACCaption
+        {
+            get
+            {
+                return _FilterACCaption;
+            }
+            set
+            {
+                if (_FilterACCaption != value)
+                {
+                    _FilterACCaption = value;
+                    OnPropertyChanged();
+                }
+            }
+        }
+
+        #endregion
+
         #region BSO->ACProperty-> Filter -> Picking
         //public const string cEWeighingPickingPosProperty = nameof(Weighing.PickingPosID);
         private bool? _FilterIsPicking;
@@ -460,12 +628,29 @@ namespace gip.bso.logistics.Logistics
                     if (navACQueryDefinition != null)
                     {
                         navACQueryDefinition.CheckAndReplaceColumnsIfDifferent(NavigationqueryDefaultFilter, NavigationqueryDefaultSort);
+                        ResetWeighingDataFilters(navACQueryDefinition);
                     }
                     _AccessPrimary = navACQueryDefinition.NewAccessNav<Weighing>(nameof(Weighing), this);
                     _AccessPrimary.NavSearchExecuting += _AccessPrimary_NavSearchExecuting;
                 }
                 return _AccessPrimary;
             }
+        }
+
+        /// <summary>
+        /// Clears the weighing data filters after the query definition has been initialized.
+        /// The framework persists the SearchWords of the query definition in the ACClassConfig-Table
+        /// and restores them on the next start, therefore the filters would remember their last
+        /// used values. These filters shall always start empty instead.
+        /// </summary>
+        protected virtual void ResetWeighingDataFilters(ACQueryDefinition queryDefinition)
+        {
+            if (queryDefinition == null)
+                return;
+            queryDefinition.SetSearchValue<string>(cEWeighingIdentNrProperty, "");
+            queryDefinition.SetSearchValue<string>(cEWeighingIdentNr2Property, "");
+            queryDefinition.SetSearchValue<string>(cEWeighingStartDateProperty, Global.LogicalOperators.greaterThanOrEqual, "");
+            queryDefinition.SetSearchValue<string>(cEWeighingEndDateProperty, Global.LogicalOperators.lessThanOrEqual, "");
         }
 
         protected virtual List<ACFilterItem> NavigationqueryDefaultFilter
@@ -476,6 +661,12 @@ namespace gip.bso.logistics.Logistics
                 {
                     new ACFilterItem(Global.FilterTypes.filter, Weighing.NoColumnName, Global.LogicalOperators.contains, Global.Operators.and, null, true, true),
                     new ACFilterItem(Global.FilterTypes.filter, nameof(Weighing.StateIndex), Global.LogicalOperators.equal, Global.Operators.and, null, true),
+
+                    // Weighing data
+                    new ACFilterItem(Global.FilterTypes.filter, cEWeighingIdentNrProperty, Global.LogicalOperators.contains, Global.Operators.and, "", true),
+                    new ACFilterItem(Global.FilterTypes.filter, cEWeighingIdentNr2Property, Global.LogicalOperators.contains, Global.Operators.and, "", true),
+                    new ACFilterItem(Global.FilterTypes.filter, cEWeighingStartDateProperty, Global.LogicalOperators.greaterThanOrEqual, Global.Operators.and, "", true),
+                    new ACFilterItem(Global.FilterTypes.filter, cEWeighingEndDateProperty, Global.LogicalOperators.lessThanOrEqual, Global.Operators.and, "", true),
 
                     // PickingPos
                     new ACFilterItem(Global.FilterTypes.filter, cEWeighingPickingNoProperty, Global.LogicalOperators.contains, Global.Operators.or, "", true),
@@ -578,6 +769,32 @@ namespace gip.bso.logistics.Logistics
                     .Include("PickingPos.Picking")
                     .Include("LabOrderPos.LabOrder");
             }
+            // The scale is stored only as VBiACClassID (ACClass of the IPlus-Context),
+            // therefore the ACUrlComponent/ACCaption filters have to be resolved to scale IDs first.
+            if (!String.IsNullOrEmpty(FilterACUrlComponent) || !String.IsNullOrEmpty(FilterACCaption))
+            {
+                List<Guid> usedScaleIDs = DatabaseApp.Weighing
+                    .Where(c => c.VBiACClassID != null)
+                    .Select(c => c.VBiACClassID.Value)
+                    .Distinct()
+                    .ToList();
+                if (usedScaleIDs.Any())
+                {
+                    List<core.datamodel.ACClass> scales = DatabaseApp.ContextIPlus.ACClass
+                        .Where(c => usedScaleIDs.Contains(c.ACClassID))
+                        .ToList();
+                    Guid[] matchingScaleIDs = scales
+                        .Where(c =>
+                            (String.IsNullOrEmpty(FilterACUrlComponent) || (c.ACUrlComponent ?? "").IndexOf(FilterACUrlComponent, StringComparison.CurrentCultureIgnoreCase) >= 0)
+                            && (String.IsNullOrEmpty(FilterACCaption) || (c.ACCaption ?? "").IndexOf(FilterACCaption, StringComparison.CurrentCultureIgnoreCase) >= 0))
+                        .Select(c => c.ACClassID)
+                        .ToArray();
+                    result = result.Where(c => c.VBiACClassID != null && matchingScaleIDs.Contains(c.VBiACClassID.Value));
+                }
+                else
+                    result = result.Where(c => false);
+            }
+
             return result
                 .Where(c =>
 
@@ -730,6 +947,12 @@ namespace gip.bso.logistics.Logistics
             string[] propertiesNKGSearchAgain = new string[]
             {
                 nameof(FilterWeighingNo),
+                nameof(FilterIdentNr),
+                nameof(FilterIdentNr2),
+                nameof(FilterStartDate),
+                nameof(FilterEndDate),
+                nameof(FilterACUrlComponent),
+                nameof(FilterACCaption),
                 nameof(FilterIsPicking),
                 nameof(FilterPickingNo),
                 nameof(FilterIsInOrder),
