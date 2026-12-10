@@ -51,6 +51,7 @@
   <ItemGroup>
     <Compile Include="BSOTest.cs" />
     <Compile Include="BSOTestMRP.cs" />
+    <Compile Include="IsIntermediateFilterEnum.cs" />
     <Compile Include="BSOTest_RemoteFM.cs" />
     <Compile Include="Model\RemoteFacilityModel.cs" />
     <Compile Include="VXBSOMethodTest.cs" />
@@ -99,10 +100,12 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="app.config" />
+    <None Include="VBControlScripts\2026-12-09 13-09_aagincic.zip">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </None>
   </ItemGroup>
   <ItemGroup>
     <Folder Include="Manager\" />
-    <Folder Include="VBControlScripts\" />
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
   <PropertyGroup>

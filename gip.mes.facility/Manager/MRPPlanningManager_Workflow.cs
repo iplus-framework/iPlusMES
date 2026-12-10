@@ -39,7 +39,9 @@ namespace gip.mes.facility
         /// <summary>Sets the phase index and marks the planning updated.</summary>
         private void SetWorkflowPhase(DatabaseApp dbApp, PlanningMR planning, MRPPlanningPhaseEnum phase)
         {
-            planning.PlanningMRPhaseIndex = (short)phase;
+            // go through the enum property (not the raw index) so the cached phase caption resets
+            // and the UI (headline MRPPlanningPhaseName) gets PropertyChanged
+            planning.MRPPlanningPhase = phase;
             planning.UpdateName = WorkflowSimUser;
             planning.UpdateDate = DateTime.Now;
         }
@@ -104,7 +106,7 @@ namespace gip.mes.facility
                 planning.RangeFrom = rangeFrom.Date;
                 planning.RangeTo = rangeTo.Date;
                 planning.Comment = comment;
-                planning.PlanningMRPhaseIndex = (short)MRPPlanningPhaseEnum.PlanDefinition;
+                planning.MRPPlanningPhase = MRPPlanningPhaseEnum.PlanDefinition;
                 // root entity: legacy ObjectContext pattern (no parent navigation to attach through)
                 dbApp.PlanningMR.AddObject(planning);
 
@@ -226,6 +228,51 @@ namespace gip.mes.facility
         }
 
         /// <summary>
+        /// <summary>
+        /// Confirms the Define step (PlanDefinition -> MaterialSelection): persists the edited
+        /// planning name / range and advances the phase. This is the wizard's step-1 confirm.
+        /// </summary>
+        public MsgWithDetails ConfirmDefinePlanning(DatabaseApp dbApp, PlanningMR planning, string planningName, DateTime rangeFrom, DateTime rangeTo)
+        {
+            var msg = new MsgWithDetails();
+            try
+            {
+                if (planning == null)
+                {
+                    msg.AddDetailMessage(WorkflowError("Planning not found."));
+                    return msg;
+                }
+                if (planning.MRPPlanningPhase != MRPPlanningPhaseEnum.PlanDefinition)
+                {
+                    msg.AddDetailMessage(WorkflowError($"Phase is {planning.MRPPlanningPhase}; define confirm requires phase PlanDefinition."));
+                    return msg;
+                }
+                if (String.IsNullOrEmpty(planningName))
+                {
+                    msg.AddDetailMessage(WorkflowError("Planning name is required."));
+                    return msg;
+                }
+                if (rangeFrom.Date >= rangeTo.Date)
+                {
+                    msg.AddDetailMessage(WorkflowError("RangeFrom must be before RangeTo."));
+                    return msg;
+                }
+
+                planning.PlanningName = planningName;
+                planning.RangeFrom = rangeFrom.Date;
+                planning.RangeTo = rangeTo.Date;
+                SetWorkflowPhase(dbApp, planning, MRPPlanningPhaseEnum.MaterialSelection);
+                msg.AddDetailMessage(WorkflowSave(dbApp));
+                if (msg.IsSucceded())
+                    msg.AddDetailMessage(new Msg() { MessageLevel = eMsgLevel.Info, Message = $"Planning {planning.PlanningMRNo} defined, range {rangeFrom:dd.MM.yyyy}-{rangeTo:dd.MM.yyyy}." });
+            }
+            catch (Exception ex)
+            {
+                msg.AddDetailMessage(WorkflowError("ConfirmDefinePlanning failed: " + ex.GetBaseException().Message));
+            }
+            return msg;
+        }
+
         /// Selects materials into the planning (one PlanningMRCons per material + initial stock
         /// PlanningMRPos, legacy SetInitialPlanningMRPos). Only allowed in MaterialSelection phase.
         /// </summary>
@@ -410,7 +457,9 @@ namespace gip.mes.facility
 
                     // guard against double-confirm: skip positions already planned (legacy filter
                     // GetOutOrderPosInTimeFrame also excludes planned rows on reload)
-                    PlanningMRPos tempPos = GetInitialPlanningMRPos(dbApp, consumption.PlanningMRCons, requirement.ConsumptionDate);
+                    PlanningMRPos tempPos = consumption.PlanningMRCons.PlanningMRPos_PlanningMRCons
+                        .OrderByDescending(c => c.Sequence)
+                        .FirstOrDefault() ?? GetInitialPlanningMRPos(dbApp, consumption.PlanningMRCons, requirement.ConsumptionDate);
                     foreach (OutOrderPos outOrderPos in requirement.Item.OutOrderPosList ?? new List<OutOrderPos>())
                     {
                         if (outOrderPos.PlanningMRPos_OutOrderPos.Any())
@@ -466,6 +515,28 @@ namespace gip.mes.facility
         /// Guards: max depth 5, hard stop at 100 orders per run.
         /// Legacy DoFulfillmentProduction stays untouched (old dialogs keep using it).
         /// </summary>
+        /// <summary>
+        /// Required quantity for a cons row, derived from the entities the wizard actually writes:
+        /// sum of |DifferenceQuantityUOM| over demand PlanningMRPos rows (OutOrderPos / component
+        /// ProdOrderPartslistPos; Difference = Actual − Target, open positions contribute the full
+        /// target). Falls back to the legacy formula |RequiredQuantityUOM| + EstimatedQuantityUOM
+        /// (legacy CalculateByResults fields) when the cons has no demand rows.
+        /// </summary>
+        public double GetRequiredQuantity(PlanningMRCons cons)
+        {
+            double demandSum = 0;
+            foreach (PlanningMRPos pos in cons.PlanningMRPos_PlanningMRCons)
+            {
+                if (pos.OutOrderPos != null)
+                    demandSum += Math.Abs(pos.OutOrderPos.DifferenceQuantityUOM);
+                else if (pos.ProdOrderPartslistPos != null)
+                    demandSum += Math.Abs(pos.ProdOrderPartslistPos.DifferenceQuantityUOM);
+            }
+            if (demandSum > 0)
+                return demandSum;
+            return Math.Abs(cons.RequiredQuantityUOM) + cons.EstimatedQuantityUOM;
+        }
+
         public MsgWithDetails ConfirmProductionFulfillment(DatabaseApp dbApp, PlanningMR planning, ACProdOrderManager prodOrderManager)
         {
             var msg = new MsgWithDetails();
@@ -499,7 +570,7 @@ namespace gip.mes.facility
                         PlanningMRCons = cons,
                         MRPProcedureEnumValue = cons.Material.MRPProcedure
                     };
-                    consumptionModel.RequiredQuantity = Math.Abs(cons.RequiredQuantityUOM) + cons.EstimatedQuantityUOM;
+                    consumptionModel.RequiredQuantity = GetRequiredQuantity(cons);
                     consumptionModel.FulfillmentLevel = 0;
                     if (consumptionModel.RequiredQuantity > 0)
                         queue.Enqueue(consumptionModel);
@@ -552,12 +623,13 @@ namespace gip.mes.facility
                     else
                         rootCount++;
 
-                    // --- planning link: proposal + receipt row (Seq prev+1)
-                    PlanningMRPos initialPlanningPos = GetInitialPlanningMRPos(dbApp, consumptionModel.PlanningMRCons, consumptionModel.PlanningMRCons.ConsumptionDate);
-                    ShiftPlanningMRPosSequence(consumptionModel.PlanningMRCons, 1, 1);
+                    // --- planning link: proposal + receipt row (appended to end of sequence)
+                    PlanningMRPos lastPlanningPos = consumptionModel.PlanningMRCons.PlanningMRPos_PlanningMRCons
+                        .OrderByDescending(c => c.Sequence)
+                        .FirstOrDefault() ?? GetInitialPlanningMRPos(dbApp, consumptionModel.PlanningMRCons, consumptionModel.PlanningMRCons.ConsumptionDate);
                     PlanningMRProposal proposal = NewPlanningMRProposal(dbApp, consumptionModel.PlanningMRCons, prodOrderPartslist, null);
                     planning.PlanningMRProposal_PlanningMR.Add(proposal);
-                    AddPartslistProposalAndPos(dbApp, prodOrderPartslist, consumptionModel.PlanningMRCons, initialPlanningPos, proposal);
+                    AddPartslistProposalAndPos(dbApp, prodOrderPartslist, consumptionModel.PlanningMRCons, lastPlanningPos, proposal);
                     receiptCount++;
 
                     // --- BOM expansion with B2 deferral
@@ -699,13 +771,72 @@ namespace gip.mes.facility
                     return msg;
                 }
 
-                // materials that need purchasing: RB cons without an enabled default recipe
+                // materials that need purchasing: cons without an enabled recipe, excluding intermediates
                 var purchaseCons = planning.PlanningMRCons_PlanningMR
                     .Where(c => c.Material != null
-                                && c.Material.MRPProcedureIndex == (short)MRPProcedure.RequirementBased
-                                && (c.DefaultPartslist == null || !c.DefaultPartslist.IsEnabled))
+                                && !c.Material.IsIntermediate
+                                && (c.DefaultPartslist == null || !c.DefaultPartslist.IsEnabled)
+                                && (c.Material.Partslist_Material == null || !c.Material.Partslist_Material.Any(pl => pl.IsEnabled && pl.DeleteDate == null)))
                     .OrderBy(c => c.ConsumptionDate)
                     .ToList();
+
+                // Also collect purchasable components from ProdOrders created in FulfillmentProduction
+                var planProdOrderIds = planning.PlanningMRProposal_PlanningMR
+                    .Where(p => p.ProdOrderID != null)
+                    .Select(p => p.ProdOrderID.Value)
+                    .Distinct()
+                    .ToList();
+
+                if (planProdOrderIds.Any())
+                {
+                    var componentPositions = dbApp.ProdOrderPartslistPos
+                        .Where(p => p.ProdOrderPartslist != null
+                                    && planProdOrderIds.Contains(p.ProdOrderPartslist.ProdOrderID)
+                                    && p.MaterialPosTypeIndex == (short)GlobalApp.MaterialPosTypes.OutwardRoot
+                                    && p.Material != null)
+                        .ToList();
+
+                    var purchasableComponents = componentPositions
+                        .Where(p => !p.Material.IsIntermediate
+                                    && (p.Material.Partslist_Material == null || !p.Material.Partslist_Material.Any(pl => pl.IsEnabled && pl.DeleteDate == null)))
+                        .ToList();
+
+                    var componentGroups = purchasableComponents
+                        .GroupBy(p => new
+                        {
+                            p.MaterialID,
+                            DeliveryDate =  p.ProdOrderPartslist.TargetDeliveryDate?.Date ?? planning.RangeFrom?.Date ?? DateTime.Today
+                        })
+                        .ToList();
+
+                    foreach (var group in componentGroups)
+                    {
+                        Material material = group.First().Material;
+                        DateTime consumptionDate = group.Key.DeliveryDate;
+                        double totalNeeded = group.Sum(p => p.TargetQuantityUOM);
+
+                        double currentStock = GetStartStockQuantity(material, consumptionDate);
+                        double deficit = totalNeeded - currentStock;
+                        if (deficit <= 0)
+                            continue;
+
+                        PlanningMRCons cons = planning.PlanningMRCons_PlanningMR
+                            .FirstOrDefault(c => c.MaterialID == material.MaterialID && c.ConsumptionDate == consumptionDate);
+
+                        if (cons == null)
+                        {
+                            cons = NewPlanningMRCons(dbApp, planning, material, consumptionDate);
+                            SetInitialPlanningMRPos(dbApp, planning, cons);
+                        }
+
+                        cons.RequiredQuantityUOM = -deficit;
+
+                        if (!purchaseCons.Contains(cons))
+                        {
+                            purchaseCons.Add(cons);
+                        }
+                    }
+                }
 
                 if (purchaseCons.Count == 0)
                 {
@@ -723,7 +854,7 @@ namespace gip.mes.facility
                 int posCount = 0;
                 foreach (PlanningMRCons cons in purchaseCons)
                 {
-                    double requiredQuantity = Math.Abs(cons.RequiredQuantityUOM) + cons.EstimatedQuantityUOM;
+                    double requiredQuantity = GetRequiredQuantity(cons);
                     if (requiredQuantity <= 0)
                         continue;
 
@@ -735,10 +866,11 @@ namespace gip.mes.facility
                     // link InOrder → planning happens via PlanningMRProposal.InOrder
                     // (AddInOrderProposalAndPos below) — PlanningMR has no direct InOrder collection
 
-                    // receipt row + proposal (the missing piece in legacy DoFulfillmentInOrder)
-                    PlanningMRPos initialPlanningPos = GetInitialPlanningMRPos(dbApp, cons, cons.ConsumptionDate);
-                    ShiftPlanningMRPosSequence(cons, 1, 1);
-                    AddInOrderProposalAndPos(dbApp, inOrderPos, cons, initialPlanningPos);
+                    // receipt row + proposal (appended to end of sequence)
+                    PlanningMRPos lastPlanningPos = cons.PlanningMRPos_PlanningMRCons
+                        .OrderByDescending(c => c.Sequence)
+                        .FirstOrDefault() ?? GetInitialPlanningMRPos(dbApp, cons, cons.ConsumptionDate);
+                    AddInOrderProposalAndPos(dbApp, inOrderPos, cons, lastPlanningPos);
                     posCount++;
                 }
 
