@@ -570,7 +570,7 @@ namespace gip.bso.facility
         /// Gets the current book param matching.
         /// </summary>
         /// <value>The current book param matching.</value>
-        [ACPropertyCurrent(709, "BookParamChangeExpirationDate")]
+        [ACPropertyCurrent(709, "BookParamChangeExpirationDate", ConstApp.ExpirationDate)]
         public ACMethodBooking CurrentBookParamChangeExpirationDate
         {
             get
