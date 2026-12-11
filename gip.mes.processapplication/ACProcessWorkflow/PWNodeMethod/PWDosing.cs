@@ -2048,11 +2048,14 @@ namespace gip.mes.processapplication
         public enum RouteQueryPurpose
         {
             StartDosing = 0,
-            HandleEmptySilo = 1
+            HandleEmptySilo = 1,
+            CheckBackupAvailability = 2
         }
 
         public class RouteQueryParams
         {
+            public const string C_IncludeBackupSilos = "IncludeBackupSilos";
+
             #region c'tors
             public RouteQueryParams(RouteQueryPurpose purpose)
             {
@@ -2115,6 +2118,12 @@ namespace gip.mes.processapplication
 
             QrySilosResult allSilos;
             core.datamodel.ACClass accessAClass = pAProcessModule.ComponentClass;
+            ACValueList projSpecificParams = null;
+            if (queryParams.Purpose == RouteQueryPurpose.CheckBackupAvailability)
+            {
+                projSpecificParams = new ACValueList();
+                projSpecificParams.Add(new ACValue(RouteQueryParams.C_IncludeBackupSilos, typeof(bool), true, Global.ParamOption.Optional));
+            }
             IEnumerable<Route> routes = PartslistManager.GetRoutes(relation, dbApp, dbIPlus,
                                         accessAClass,
                                         queryParams.SearchMode,
@@ -2123,7 +2132,7 @@ namespace gip.mes.processapplication
                                         out allSilos,
                                         queryParams.IgnoreFacilityID,
                                         queryParams.ExclusionList,
-                                        null,
+                                        projSpecificParams,
                                         true,
                                         queryParams.ReservationMode,
                                         PAMSilo.SelRuleID_SiloDirect);

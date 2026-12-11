@@ -163,7 +163,7 @@ namespace gip.mes.processapplication
                                     module = ParentPWGroup.ProcessModuleList.FirstOrDefault();
                                 if (module == null)
                                     return true;
-                                RouteQueryParams queryParams = new RouteQueryParams(RouteQueryPurpose.StartDosing,
+                                RouteQueryParams queryParams = new RouteQueryParams(RouteQueryPurpose.CheckBackupAvailability,
                                     OldestSilo ? ACPartslistManager.SearchMode.OnlyEnabledOldestSilo : ACPartslistManager.SearchMode.SilosWithOutwardEnabled,
                                     null, null, ExcludedSilos, ReservationMode);
                                 IEnumerable<Route> routes = GetRoutes(relation, dbApp, dbIPlus, queryParams, module, out possibleSilos);
@@ -174,7 +174,7 @@ namespace gip.mes.processapplication
                                 if (   (routes == null || !routes.Any())
                                     && skipComponentsMode == DosingSkipMode.DifferentWFClasses)
                                 {
-                                    RouteQueryParams queryParams2 = new RouteQueryParams(RouteQueryPurpose.StartDosing, ACPartslistManager.SearchMode.AllSilos, null, null, ExcludedSilos, ReservationMode);
+                                    RouteQueryParams queryParams2 = new RouteQueryParams(RouteQueryPurpose.CheckBackupAvailability, ACPartslistManager.SearchMode.AllSilos, null, null, ExcludedSilos, ReservationMode);
                                     ACPartslistManager.QrySilosResult possibleSilos2;
                                     IEnumerable<Route> routes2 = GetRoutes(relation, dbApp, dbIPlus, queryParams2, module, out possibleSilos2);
                                     if (routes2 != null && routes2.Any())
@@ -221,16 +221,64 @@ namespace gip.mes.processapplication
                                     return true;
                                 }
                             }
+                        }
 
-                            return false;
-                        }
-                        else
+                        // #KEEPSTANDBYSCALE
+                        // Active dosings (position state "InProcess") must also be considered, otherwise a standby/backup
+                        // scale is skipped preemptively (SkipIfNoDosComp), although a later lack of material on the dosing
+                        // scale could make a source change to this scale necessary.
+                        // The same safety check as in the waiting block of StartNextProdComponent (parameter AutoChangeScale) applies:
+                        // The standby scale may only be released early if the actively dosing silo itself still holds
+                        // sufficient material (the standby scale is a backup source only).
+                        ProdOrderPartslistPosRelation[] queryActiveDosings = intermediateChildPos.ProdOrderPartslistPosRelation_TargetProdOrderPartslistPos.ToArray()
+                                                            .Where(c => c.MDProdOrderPartslistPosState != null
+                                                                        && c.MDProdOrderPartslistPosState.MDProdOrderPartslistPosStateIndex == (short)MDProdOrderPartslistPosState.ProdOrderPartslistPosStates.InProcess)
+                                                            .OrderBy(c => c.Sequence)
+                                                            .ToArray();
+                        if (ComponentsSeqFrom > 0 && ComponentsSeqTo > 0 && queryActiveDosings.Any())
+                            queryActiveDosings = queryActiveDosings.Where(c => c.Sequence >= ComponentsSeqFrom && c.Sequence <= ComponentsSeqTo)
+                                                                    .OrderBy(c => c.Sequence)
+                                                                    .ToArray();
+                        if (queryActiveDosings != null && queryActiveDosings.Any())
                         {
-                            return false;
+                            foreach (ProdOrderPartslistPosRelation activeRelation in queryActiveDosings)
+                            {
+                                if (!MaySkipStandbyScaleForActiveDosing(activeRelation))
+                                    return true;
+                            }
                         }
+                        return false;
                     }
                 }
             }
+        }
+
+        /// <summary>
+        /// Safety check according to the AutoChangeScale parameter whether a standby scale may be released
+        /// while the same component is currently being dosed on another scale (position state "InProcess").
+        /// Same evaluation logic as in the currentSilo check of the waiting block of StartNextProdComponent,
+        /// where the remaining silos of other scales are irrelevant there as well (they are searched and dosed
+        /// by their own workflow nodes).
+        /// The standby scale is a backup source only: it may be released early if the actively dosing silo itself
+        /// still holds enough material (AutoChangeScale) so that a material shortage is improbable.
+        /// True = The active dosing will presumably finish on its own scale (enough material booked)
+        ///        => the standby scale may be skipped early.
+        /// False = Material shortage possible => the standby scale must not be skipped, it stays booked as backup.
+        /// </summary>
+        protected virtual bool MaySkipStandbyScaleForActiveDosing(ProdOrderPartslistPosRelation activeDosingRelation)
+        {
+            PWDosing activePWDos = RootPW.FindChildComponents<PWDosing>(c => c is PWDosing
+                                    && (c as PWDosing).CurrentDosingPos.ValueT == activeDosingRelation.ProdOrderPartslistPosRelationID).FirstOrDefault();
+            if (activePWDos == null)
+                return false;
+            // The standby scale is only a backup source. Silos on other scales are not relevant for this decision,
+            // because they are searched and dosed by their own workflow nodes. Therefore only the fill level of the
+            // currently dosing silo itself decides whether the standby scale may be released early.
+            PAMSilo currentSilo = activePWDos.CurrentDosingSilo(null);
+            if (currentSilo == null)
+                return false;
+            double minStock = CalcMinStockForScaleChange(activePWDos.StockFactorForChangeScale, activeDosingRelation.RemainingDosingWeight);
+            return currentSilo.FillLevel.ValueT >= minStock;
         }
 
         #endregion
@@ -1068,7 +1116,7 @@ namespace gip.mes.processapplication
                                 foreach (var activeDosing in queryActiveDosings)
                                 {
                                     ACPartslistManager.QrySilosResult possibleSilos;
-                                    RouteQueryParams queryParams = new RouteQueryParams(RouteQueryPurpose.StartDosing, ACPartslistManager.SearchMode.AllSilos, null, null, ExcludedSilos, ReservationMode);
+                                    RouteQueryParams queryParams = new RouteQueryParams(RouteQueryPurpose.CheckBackupAvailability, ACPartslistManager.SearchMode.AllSilos, null, null, ExcludedSilos, ReservationMode);
                                     IEnumerable<Route> routes = GetRoutes(activeDosing, dbApp, dbIPlus, queryParams, null, out possibleSilos);
                                     if (routes != null && routes.Any())
                                     {

@@ -1320,14 +1320,14 @@ namespace gip.mes.facility
         }
 
         /// <summary>
-        /// Nachbereitende Buchung zum Fall 3.1.:
-        /// Nachdem der StackCalculator ermittelt hat, welche Chargen von einem reservierungspflichtigen Material abgebucht werden
-        /// und die Abgangsbuchung bereits ausgeführt worden ist, wird die Restmenge der abgebuchten Chargen geprüft, deren Los
-        /// in der Produktionssauftragsposition reserviert ist (gleiche Quellen wie im StackCalculator: Reservierungen der
-        /// ProdOrderPartslistPos bzw. der PickingPos). Liegt die Restmenge einer betroffenen Charge unterhalb des konfigurierten
-        /// Wertes <see cref="ReservationZeroBookingTolerance"/> (in Mengeneinheit des Materials), dann wird diese in einer
-        /// separaten Nullbestandsbuchung auf 0 gebucht (analog zum PostingBehaviour ZeroStock*).
-        /// Bei Abgangsbuchungen, die nicht auf einen Produktionsverbrauch mit Losreservierung zurückgehen, erfolgt keine Nachbuchung.
+        /// Follow-up posting for case 3.1.:
+        /// After the stack calculator has determined which charges of a material subject to lot reservation are debited
+        /// and the outward posting has already been executed, the remaining quantity of those posted charges is checked
+        /// whose lot is reserved on the production order position (same sources as in the stack calculator: reservations
+        /// of the ProdOrderPartslistPos respectively the PickingPos). If the remaining quantity of an affected charge is
+        /// below the configured value <see cref="ReservationZeroBookingTolerance"/> (in quantity unit of the material),
+        /// then it is posted to 0 in a separate zero-stock posting (analogous to the posting behaviour ZeroStock*).
+        /// For outward postings that are not based on a production consumption with lot reservation, no follow-up posting is performed.
         /// </summary>
         private Global.ACMethodResultState BookReservedChargesToZeroIfBelowTolerance(ACMethodBooking BP)
         {
@@ -1336,8 +1336,8 @@ namespace gip.mes.facility
             if ((zeroBookingTolerance <= double.Epsilon) || (BP == null))
                 return bookingResult;
 
-            // Nur Chargen berücksichtigen, deren Los in der Produktionssauftragsposition reserviert ist
-            // (gleiche Quellen wie im StackCalculator.InternCalculateInOut)
+            // Consider only charges whose lot is reserved on the production order position
+            // (same sources as in StackCalculator.InternCalculateInOut)
             Guid[] reservedLots = null;
             if (   (BP.PartslistPosRelation != null)
                 && (BP.PartslistPosRelation.SourceProdOrderPartslistPos != null)
@@ -1356,14 +1356,14 @@ namespace gip.mes.facility
                                     .ToArray();
             }
 
-            // Kein Produktionsverbrauch auf reservierte Lose (bzw. keine Reservierung auf der Auftragsposition): keine Nullbestandsnachbuchung
+            // No production consumption on reserved lots (respectively no reservation on the order position): no zero-stock follow-up posting
             if ((reservedLots == null) || (reservedLots.Length == 0))
                 return bookingResult;
 
             List<FacilityCharge> quantsForZeroBooking = new List<FacilityCharge>();
             foreach (FacilityBookingCharge posting in BP.CreatedPostings)
             {
-                // Nur Abgangsbuchungen auf eine Charge berücksichtigen
+                // Consider only outward postings on a charge
                 if (posting.OutwardFacilityCharge == null)
                     continue;
 
@@ -2027,7 +2027,7 @@ namespace gip.mes.facility
                         if ((bookingResult == Global.ACMethodResultState.Failed) || (bookingResult == Global.ACMethodResultState.Notpossible))
                             return bookingResult;
 
-                        // Follow-Up-Buchung: Restmenge einer reservierten Charge nach der Abgangsbuchung auf Nullbestand buchen, falls diese unterhalb der konfigurierten Toleranz liegen
+                        // Follow-up posting: post the remaining quantity of a reserved charge to zero stock after the outward posting, if it is below the configured tolerance
                         bookingResult = BookReservedChargesToZeroIfBelowTolerance(BP);
                         if ((bookingResult == Global.ACMethodResultState.Failed) || (bookingResult == Global.ACMethodResultState.Notpossible))
                             return bookingResult;

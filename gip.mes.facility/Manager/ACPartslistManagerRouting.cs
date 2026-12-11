@@ -1681,7 +1681,7 @@ namespace gip.mes.facility
                         }
                     }
                 }
-                ApplyLotReservationFilter(facilityQuery, poRelation, reservationMode);
+                ApplyLotReservationFilter(facilityQuery, poRelation, reservationMode, projSpecificParams);
             }
             else
             {
@@ -1753,7 +1753,7 @@ namespace gip.mes.facility
                             facilityQuery = SilosWithMaterial(dbApp, poRelation, searchMode != SearchMode.AllSilos, false, projSpecificParams, onlyContainer);
                         }
                     }
-                    ApplyLotReservationFilter(facilityQuery, poRelation, reservationMode);
+                    ApplyLotReservationFilter(facilityQuery, poRelation, reservationMode, projSpecificParams);
 
                     if (onlyContainer)
                         facilityQuery.ApplyBlockedQuantsFilter();
@@ -1816,7 +1816,7 @@ namespace gip.mes.facility
                             facilityQuery = SilosWithMaterial(dbApp, poRelation, searchMode != SearchMode.AllSilos, true, projSpecificParams, onlyContainer);
                         }
                     }
-                    ApplyLotReservationFilter(facilityQuery, poRelation, reservationMode);
+                    ApplyLotReservationFilter(facilityQuery, poRelation, reservationMode, projSpecificParams);
 
                     if (onlyContainer)
                         facilityQuery.ApplyBlockedQuantsFilter();
@@ -1856,7 +1856,7 @@ namespace gip.mes.facility
                             facilityQuery = SilosWithMaterial(dbApp, plRelation, searchMode != SearchMode.AllSilos, true, projSpecificParams, onlyContainer);
                         }
                     }
-                    ApplyLotReservationFilter(facilityQuery, poRelation, reservationMode);
+                    ApplyLotReservationFilter(facilityQuery, poRelation, reservationMode, projSpecificParams);
 
                     if (onlyContainer)
                         facilityQuery.ApplyBlockedQuantsFilter();
@@ -1875,7 +1875,7 @@ namespace gip.mes.facility
         }
 
 
-        protected virtual void ApplyLotReservationFilter(QrySilosResult qrySilosResult, ProdOrderPartslistPosRelation poRelation, short reservationMode)
+        protected virtual void ApplyLotReservationFilter(QrySilosResult qrySilosResult, ProdOrderPartslistPosRelation poRelation, short reservationMode, ACValueList projSpecificParams = null)
         {
             if (qrySilosResult == null)
                 return;
