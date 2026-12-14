@@ -1628,6 +1628,18 @@ namespace gip.mes.facility
                                                                                                 false), BP);
                     }
                 }
+
+                // Silo leer / Nullbestand: Wenn die Silo-Belegung (Facility.Material) von den Materialien der vorhandenen Chargen abweicht,
+                // liefert die materialgefilterte Chargenliste keine Chargen. In diesem Fall alle vorhandenen Chargen des Silos auf Null buchen,
+                // da die ganze Silo-Belegung zurückgesetzt wird.
+                if (!facilityInwardChargeSubList.Any()
+                    && (cellInwardChargeList != null) && cellInwardChargeList.Any()
+                    && (BP.ParamsAdjusted.MDZeroStockState != null)
+                    && ((BP.ParamsAdjusted.MDZeroStockState.ZeroStockState == MDZeroStockState.ZeroStockStates.BookToZeroStock)
+                        || (BP.ParamsAdjusted.MDZeroStockState.ZeroStockState == MDZeroStockState.ZeroStockStates.SetNotAvailable)))
+                {
+                    facilityInwardChargeSubList = cellInwardChargeList;
+                }
             }
 
             if (BP.ParamsAdjusted.OutwardFacility != null && cellOutwardChargeList == null)
@@ -1728,6 +1740,18 @@ namespace gip.mes.facility
                         }
                     }
                 }
+            }
+
+            // Silo leer / Nullbestand (Auslagerung): Wenn die Silo-Belegung (Facility.Material) von den Materialien der vorhandenen Chargen abweicht,
+            // trotzdem alle vorhandenen Chargen des Silos auf Null buchen, da die ganze Silo-Belegung zurückgesetzt wird.
+            if ((BP.ParamsAdjusted.OutwardFacility != null)
+                && (facilityOutwardChargeSubList != null) && !facilityOutwardChargeSubList.Any()
+                && (cellOutwardChargeList != null) && cellOutwardChargeList.Any()
+                && (BP.ParamsAdjusted.MDZeroStockState != null)
+                && ((BP.ParamsAdjusted.MDZeroStockState.ZeroStockState == MDZeroStockState.ZeroStockStates.BookToZeroStock)
+                    || (BP.ParamsAdjusted.MDZeroStockState.ZeroStockState == MDZeroStockState.ZeroStockStates.SetNotAvailable)))
+            {
+                facilityOutwardChargeSubList = cellOutwardChargeList;
             }
 
             // Generiere Stack-Calculator
