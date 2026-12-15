@@ -1035,7 +1035,7 @@ CompiledQuery.Compile<DatabaseApp, Guid, Guid, Guid?, bool, IQueryable<FacilityC
 
                     if (facilityChargeExpirationValidation != FacilityChargeExpirationValidationEnum.None)
                     {
-                        expDate = charge.ExpirationDate ?? charge.FacilityLot?.ExpirationDate;
+                        expDate = charge.FacilityLot?.ExpirationDate;
                         if (expDate.HasValue && expDate.Value.Date < DateTime.Today)
                         {
                             isExpired = true;
