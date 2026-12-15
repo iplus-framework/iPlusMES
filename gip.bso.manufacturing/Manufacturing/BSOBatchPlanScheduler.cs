@@ -3534,8 +3534,7 @@ namespace gip.bso.manufacturing
                     maintainOrderInfos.Add(maintainOrderInfo);
                 }
 
-                if (batchPlan.PlanState >= VD.GlobalApp.BatchPlanState.Paused
-                    || batchPlan.ProdOrderBatch_ProdOrderBatchPlan.Any())
+                if (batchPlan.PlanState >= VD.GlobalApp.BatchPlanState.Paused || batchPlan.ProdOrderBatch_ProdOrderBatchPlan.Any())
                 {
                     batchPlan.PlanState = VD.GlobalApp.BatchPlanState.Cancelled;
                     if (autoDeleteDependingBatchPlans)
@@ -3544,7 +3543,9 @@ namespace gip.bso.manufacturing
                     {
                         var mDProdOrderStateCancelled = VD.DatabaseApp.s_cQry_GetMDProdOrderState(DatabaseApp, VD.MDProdOrderState.ProdOrderStates.Cancelled).FirstOrDefault();
                         if (prodOrderPartslist.MDProdOrderState.ProdOrderState != mDProdOrderStateCancelled.ProdOrderState)
+                        {
                             SetProdorderPartslistState(mDProdOrderStateCancelled, null, prodOrderPartslist);
+                        }
                     }
                 }
                 else if (batchPlan.PlanState == VD.GlobalApp.BatchPlanState.Created)
@@ -3668,6 +3669,10 @@ namespace gip.bso.manufacturing
                     bool isSetBatchStateCancelledForTreeDelete = IsSetBatchStateCancelledForTreeDelete();
                     if (isSetBatchStateCancelledForTreeDelete)
                     {
+                        // Question50093
+                        // BSOBatchPlanScheduler
+                        // This order has other dependent suborders that are already planned. Do you also want to delete them and thus delete the entire order?
+                        // Dieser Auftrag hat weitere abhängige Unteraufträge die bereits geplant sind. Möchten Sie diese auch löschen und somit den ganzen Auftrag löschen?
                         Global.MsgResult answer = Messages.YesNoCancel(this, "Question50093");
                         if (answer == Global.MsgResult.Yes)
                         {
@@ -5216,8 +5221,9 @@ namespace gip.bso.manufacturing
 
             bool noBatchPlan = !partslist.ProdOrderBatchPlan_ProdOrderPartslist.Any();
             bool anyNotCompleted = partslist.ProdOrderBatchPlan_ProdOrderPartslist.Where(c => c.PlanStateIndex != (short)VD.GlobalApp.BatchPlanState.Completed).Any();
+            bool anyShouldNotBeCompleted = partslist.ProdOrderBatchPlan_ProdOrderPartslist.Where(c => NotAllowedStatesForBatchCancel.Contains(c.PlanStateIndex)).Any();
 
-            if (noBatchPlan || anyNotCompleted)
+            if ((noBatchPlan || anyNotCompleted) && !anyShouldNotBeCompleted)
             {
                 partslist.MDProdOrderState = mDProdOrderStateCancelled;
                 isSetState = true;
