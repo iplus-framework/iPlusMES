@@ -660,7 +660,7 @@ namespace gip.bso.facility
                     {
                         facilityCharge.InIsSelectedProcess = true;
                     }
-                    if(!facilityCharge.IsSelected)
+                    if (!facilityCharge.IsSelected)
                     {
                         facilityCharge.RelocationQuantity = 0;
                     }
@@ -679,8 +679,6 @@ namespace gip.bso.facility
                         }
                     }
 
-                    List<FacilityCharge> selectedCharges = FacilityChargeList.Where(c => c.IsSelected).ToList();
-                    // DistributeRelocationQuantityToAvailableQuants(selectedCharges, CurrentBookParamRelocation.InwardQuantity ?? 0);
                     DistributeRelocationQuantOnSelection(facilityCharge.FacilityChargeID, facilityCharge.IsSelected, CurrentBookParamRelocation.InwardQuantity ?? 0);
 
                     foreach (FacilityCharge fc in FacilityChargeList)
@@ -1952,7 +1950,7 @@ namespace gip.bso.facility
                 facilityCharge.RelocationQuantity = 0;
             }
 
-            if(restQuantity > FacilityConst.C_ZeroCompare)
+            if (restQuantity > FacilityConst.C_ZeroCompare)
             {
                 List<FacilityCharge> selectedCharges = FacilityChargeList.Where(c => c.IsSelected && c.FacilityChargeID != facilityChargeID).ToList();
                 foreach (FacilityCharge facilityCharge in selectedCharges)

@@ -10,7 +10,7 @@ namespace gip.mes.facility
 {
     [ACClassInfo(Const.PackName_VarioManufacturing, ConstApp.PlanningMR, Global.ACKinds.TPARole, Global.ACStorableTypes.NotStorable, false, false)]
 
-    public class MRPPlanningManager : PARole
+    public partial class MRPPlanningManager : PARole
     {
         #region const
         public const string C_DefaultServiceACIdentifier = "MRPPlanningManager";
@@ -164,8 +164,38 @@ namespace gip.mes.facility
                     LoadExistingRequirementplanningMRPos(databaseApp, mRPResult.PlanningPosition);
                     break;
                 case MRPPlanningPhaseEnum.FulfillmentProduction:
+                    if (mRPResult.PlanningPosition != null)
+                    {
+                        foreach (var cm in mRPResult.PlanningPosition)
+                        {
+                            if (cm.FulfillmentProdOrderPartslist == null && cm.PlanningMRCons != null)
+                            {
+                                var pl = cm.PlanningMRCons.PlanningMRPos_PlanningMRCons
+                                    .Where(p => p.ProdOrderPartslist != null)
+                                    .Select(p => p.ProdOrderPartslist)
+                                    .FirstOrDefault();
+                                if (pl != null)
+                                    cm.FulfillmentProdOrderPartslist = pl;
+                            }
+                        }
+                    }
                     break;
                 case MRPPlanningPhaseEnum.FulfillmentInOrder:
+                    if (mRPResult.PlanningPosition != null)
+                    {
+                        foreach (var cm in mRPResult.PlanningPosition)
+                        {
+                            if (cm.FulfillmentInOrderPosition == null && cm.PlanningMRCons != null)
+                            {
+                                var pos = cm.PlanningMRCons.PlanningMRPos_PlanningMRCons
+                                    .Where(p => p.InOrderPos != null)
+                                    .Select(p => p.InOrderPos)
+                                    .FirstOrDefault();
+                                if (pos != null)
+                                    cm.FulfillmentInOrderPosition = pos;
+                            }
+                        }
+                    }
                     break;
                 case MRPPlanningPhaseEnum.Finished:
                     break;
@@ -391,6 +421,7 @@ namespace gip.mes.facility
                     .Where(pl =>
                         pl.Material.MaterialNo == consumptionModel.PlanningMRCons.Material.MaterialNo
                         && pl.IsEnabled
+                        && pl.DeleteDate == null
                     )
                     .OrderByDescending(c => c.PartslistVersion)
                     .ToList();
@@ -672,14 +703,19 @@ namespace gip.mes.facility
             {
                 ConsumptionModel consumption = GetConsumptionModel(databaseApp, mRPResult.PlanningMR, requirement.Material, requirement.ConsumptionDate);
                 newByRequirements.Add(consumption);
-                PlanningMRPos initialPlanningMRPos = GetInitialPlanningMRPos(databaseApp, consumption.PlanningMRCons, requirement.ConsumptionDate);
-                PlanningMRPos tempPos = initialPlanningMRPos;
+                PlanningMRPos tempPos = consumption.PlanningMRCons.PlanningMRPos_PlanningMRCons
+                    .OrderByDescending(c => c.Sequence)
+                    .FirstOrDefault() ?? GetInitialPlanningMRPos(databaseApp, consumption.PlanningMRCons, requirement.ConsumptionDate);
                 foreach (OutOrderPos outOrderPos in requirement.Item.OutOrderPosList)
                 {
+                    if (outOrderPos.PlanningMRPos_OutOrderPos.Any())
+                        continue;
                     tempPos = NewPlanningMRPos(databaseApp, consumption.PlanningMRCons, tempPos, outOrderPos, null);
                 }
                 foreach (ProdOrderPartslistPos component in requirement.Item.Components)
                 {
+                    if (component.PlanningMRPos_ProdOrderPartslistPos.Any())
+                        continue;
                     tempPos = NewPlanningMRPos(databaseApp, consumption.PlanningMRCons, tempPos, null, component);
                 }
             }
@@ -846,13 +882,15 @@ namespace gip.mes.facility
                 if (msg == null || msg.IsSucceded())
                 {
 
-                    PlanningMRPos initialPlanningPos = GetInitialPlanningMRPos(databaseApp, consumptionModel.PlanningMRCons, consumptionModel.PlanningMRCons.ConsumptionDate);
-                    ShiftPlanningMRPosSequence(consumptionModel.PlanningMRCons, 1, 1);
+                    PlanningMRPos lastPlanningPos = consumptionModel.PlanningMRCons.PlanningMRPos_PlanningMRCons
+                        .OrderByDescending(c => c.Sequence)
+                        .FirstOrDefault() ?? GetInitialPlanningMRPos(databaseApp, consumptionModel.PlanningMRCons, consumptionModel.PlanningMRCons.ConsumptionDate);
+
                     if(planningMRProposal == null)
                     {
                         planningMRProposal = NewPlanningMRProposal(databaseApp, consumptionModel.PlanningMRCons, prodOrderPartslist, null);
                     }
-                    AddPartslistProposalAndPos(databaseApp, prodOrderPartslist, consumptionModel.PlanningMRCons, initialPlanningPos, planningMRProposal);
+                    AddPartslistProposalAndPos(databaseApp, prodOrderPartslist, consumptionModel.PlanningMRCons, lastPlanningPos, planningMRProposal);
                     List<ProdOrderPartslist> expandedPartslist = ExpandProdOrderPartslist(databaseApp, prodOrderManager, prodOrderPartslist);
                     expandedPartslists.AddRange(expandedPartslist);
                     consumptionModel.FulfillmentProdOrderPartslist = prodOrderPartslist;
@@ -945,14 +983,20 @@ namespace gip.mes.facility
 
         private void AddPartslistProposalAndPos(DatabaseApp databaseApp, ProdOrderPartslist prodOrderPartslist, PlanningMRCons planningMRCons, PlanningMRPos previousPlanningPos, PlanningMRProposal planningMRProposal)
         {
+            if (previousPlanningPos == null)
+            {
+                previousPlanningPos = planningMRCons.PlanningMRPos_PlanningMRCons
+                    .OrderByDescending(c => c.Sequence)
+                    .FirstOrDefault();
+            }
 
             PlanningMRPos planningMRPos = PlanningMRPos.NewACObject(databaseApp, null);
             planningMRPos.PlanningMRCons = planningMRCons;
-            planningMRPos.StoreQuantityUOM = previousPlanningPos.StoreQuantityUOM + prodOrderPartslist.TargetQuantity;
+            planningMRPos.StoreQuantityUOM = (previousPlanningPos != null ? previousPlanningPos.StoreQuantityUOM : 0) + prodOrderPartslist.TargetQuantity;
             planningMRPos.PlanningMRProposal = planningMRProposal;
             planningMRPos.ProdOrderPartslist = prodOrderPartslist;
             planningMRPos.ExpectedBookingDate = prodOrderPartslist.TargetDeliveryDate;
-            planningMRPos.Sequence = previousPlanningPos.Sequence + 1;
+            planningMRPos.Sequence = (previousPlanningPos != null ? previousPlanningPos.Sequence : 0) + 1;
             planningMRCons.PlanningMRPos_PlanningMRCons.Add(planningMRPos);
         }
 
@@ -976,45 +1020,186 @@ namespace gip.mes.facility
 
         private void AddInOrderProposalAndPos(DatabaseApp databaseApp, InOrderPos inOrderPos, PlanningMRCons planningMRCons, PlanningMRPos previousPlanningPos)
         {
-            PlanningMRProposal planningMRProposal = PlanningMRProposal.NewACObject(databaseApp, null);
-            planningMRProposal.PlanningMR = planningMRCons.PlanningMR;
-            planningMRProposal.InOrder = inOrderPos.InOrder;
-            planningMRCons.PlanningMR.PlanningMRProposal_PlanningMR.Add(planningMRProposal);
+            if (previousPlanningPos == null)
+            {
+                previousPlanningPos = planningMRCons.PlanningMRPos_PlanningMRCons
+                    .OrderByDescending(c => c.Sequence)
+                    .FirstOrDefault();
+            }
+
+            PlanningMRProposal planningMRProposal = planningMRCons.PlanningMR.PlanningMRProposal_PlanningMR
+                .FirstOrDefault(p => p.InOrder == inOrderPos.InOrder);
+            if (planningMRProposal == null)
+            {
+                planningMRProposal = PlanningMRProposal.NewACObject(databaseApp, null);
+                planningMRProposal.PlanningMR = planningMRCons.PlanningMR;
+                planningMRProposal.InOrder = inOrderPos.InOrder;
+                planningMRCons.PlanningMR.PlanningMRProposal_PlanningMR.Add(planningMRProposal);
+            }
 
             PlanningMRPos planningMRPos = PlanningMRPos.NewACObject(databaseApp, null);
             planningMRPos.PlanningMRCons = planningMRCons;
 
-            planningMRPos.StoreQuantityUOM = previousPlanningPos.StoreQuantityUOM + inOrderPos.TargetQuantity;
+            planningMRPos.StoreQuantityUOM = (previousPlanningPos != null ? previousPlanningPos.StoreQuantityUOM : 0) + inOrderPos.TargetQuantity;
             planningMRPos.PlanningMRProposal = planningMRProposal;
             planningMRPos.InOrderPos = inOrderPos;
             planningMRPos.ExpectedBookingDate = inOrderPos.TargetDeliveryDate;
-            planningMRPos.Sequence = previousPlanningPos.Sequence + 1;
+            planningMRPos.Sequence = (previousPlanningPos != null ? previousPlanningPos.Sequence : 0) + 1;
             planningMRCons.PlanningMRPos_PlanningMRCons.Add(planningMRPos);
         }
 
         public MRPResult DoFulfillmentInOrder(DatabaseApp databaseApp, ACProdOrderManager prodOrderManager, MRPResult mRPResult)
         {
-            List<ConsumptionModel> itemsForProduction =
-                mRPResult
-                .PlanningPosition
-               .Where(c => c.SelectedRecipeSource == null || !c.SelectedRecipeSource.IsEnabled)
-               .OrderBy(c => c.PlanningMRCons.ConsumptionDate)
-               .ToList();
+            if (mRPResult == null || mRPResult.PlanningMR == null)
+                return mRPResult;
+
+            if (mRPResult.PlanningPosition == null)
+            {
+                mRPResult.PlanningPosition = GetCreatePlanningMRConsumptionModel(databaseApp, mRPResult.PlanningMR);
+            }
+
             InOrder defaultInOrder = GetDefaultInOrder(databaseApp, mRPResult);
-            foreach (ConsumptionModel consumptionModel in itemsForProduction)
+
+            // 1. Direct demands in PlanningPosition without recipe and not intermediate (trading goods / direct materials)
+            List<ConsumptionModel> directPurchaseItems = mRPResult
+                .PlanningPosition
+                .Where(c => c.PlanningMRCons?.Material != null
+                            && !c.PlanningMRCons.Material.IsIntermediate
+                            && (c.SelectedRecipeSource == null || !c.SelectedRecipeSource.IsEnabled)
+                            && (c.PlanningMRCons.Material.Partslist_Material == null || !c.PlanningMRCons.Material.Partslist_Material.Any(pl => pl.IsEnabled && pl.DeleteDate == null)))
+                .OrderBy(c => c.PlanningMRCons.ConsumptionDate)
+                .ToList();
+
+            foreach (ConsumptionModel consumptionModel in directPurchaseItems)
             {
                 Material material = consumptionModel.PlanningMRCons.Material;
+                double requiredQuantityUOM = Math.Abs(consumptionModel.PlanningMRCons.RequiredQuantityUOM) + consumptionModel.PlanningMRCons.EstimatedQuantityUOM;
+                if (requiredQuantityUOM <= 0)
+                    continue;
 
-                double requieredQuantityUOM = Math.Abs(consumptionModel.PlanningMRCons.RequiredQuantityUOM) + consumptionModel.PlanningMRCons.EstimatedQuantityUOM;
+                double currentStock = GetStartStockQuantity(material, consumptionModel.PlanningMRCons.ConsumptionDate);
+                double deficit = requiredQuantityUOM - currentStock;
+                if (deficit <= 0)
+                    continue;
+
+                bool isNew = false;
                 (PlanningMRProposal planningMRProposal, InOrderPos inOrderPos) = GetPresentInOrderPosPlanning(consumptionModel);
-                if(planningMRProposal == null)
+                if (inOrderPos == null)
                 {
-                    planningMRProposal = NewPlanningMRProposal(databaseApp, consumptionModel.PlanningMRCons, null, inOrderPos);
+                    inOrderPos = InOrderPos.NewACObject(databaseApp, defaultInOrder);
+                    inOrderPos.Material = material;
+                    inOrderPos.TargetQuantityUOM = deficit;
+                    inOrderPos.TargetQuantity = deficit;
+                    inOrderPos.TargetDeliveryDate = consumptionModel.PlanningMRCons.ConsumptionDate;
+                    isNew = true;
+                }
+                else
+                {
+                    inOrderPos.TargetQuantityUOM = deficit;
+                    inOrderPos.TargetQuantity = deficit;
                 }
 
-                //inPos.TargetQuantityUOM += requieredQuantityUOM;
-                //consumptionModel.FulfillmentInOrderPosition = inPos;
+                if (isNew)
+                {
+                    PlanningMRPos lastPlanningPos = consumptionModel.PlanningMRCons.PlanningMRPos_PlanningMRCons
+                        .OrderByDescending(c => c.Sequence)
+                        .FirstOrDefault() ?? GetInitialPlanningMRPos(databaseApp, consumptionModel.PlanningMRCons, consumptionModel.PlanningMRCons.ConsumptionDate);
+
+                    AddInOrderProposalAndPos(databaseApp, inOrderPos, consumptionModel.PlanningMRCons, lastPlanningPos);
+                }
+
+                consumptionModel.FulfillmentInOrderPosition = inOrderPos;
             }
+
+            // 2. Components of work orders (ProdOrder) generated in FulfillmentProduction
+            var planProdOrderIds = mRPResult.PlanningMR.PlanningMRProposal_PlanningMR
+                .Where(p => p.ProdOrderID != null)
+                .Select(p => p.ProdOrderID.Value)
+                .Distinct()
+                .ToList();
+
+            if (planProdOrderIds.Any())
+            {
+                var componentPositions = databaseApp.ProdOrderPartslistPos
+                    .Where(p => p.ProdOrderPartslist != null
+                                && planProdOrderIds.Contains(p.ProdOrderPartslist.ProdOrderID)
+                                && p.MaterialPosTypeIndex == (short)GlobalApp.MaterialPosTypes.OutwardRoot
+                                && p.Material != null)
+                    .ToList();
+
+                // Exclude intermediates (Material.IsIntermediate == true) and materials with enabled recipes
+                var purchasableComponents = componentPositions
+                    .Where(p => !p.Material.IsIntermediate
+                                && (p.Material.Partslist_Material == null || !p.Material.Partslist_Material.Any(pl => pl.IsEnabled && pl.DeleteDate == null)))
+                    .ToList();
+
+                var componentGroups = purchasableComponents
+                    .GroupBy(p => new
+                    {
+                        p.MaterialID,
+                        DeliveryDate =  p.ProdOrderPartslist.TargetDeliveryDate?.Date ?? mRPResult.PlanningMR.RangeFrom?.Date ?? DateTime.Today
+                    })
+                    .ToList();
+
+                foreach (var group in componentGroups)
+                {
+                    Material material = group.First().Material;
+                    DateTime consumptionDate = group.Key.DeliveryDate;
+                    double totalNeeded = group.Sum(p => p.TargetQuantityUOM);
+
+                    double currentStock = GetStartStockQuantity(material, consumptionDate);
+                    double deficit = totalNeeded - currentStock;
+                    if (deficit <= 0)
+                        continue;
+
+                    ConsumptionModel consumptionModel = mRPResult.PlanningPosition
+                        .FirstOrDefault(c => c.PlanningMRCons?.MaterialID == material.MaterialID && c.PlanningMRCons.ConsumptionDate == consumptionDate);
+
+                    if (consumptionModel == null)
+                    {
+                        consumptionModel = GetConsumptionModel(databaseApp, mRPResult.PlanningMR, material, consumptionDate);
+                        mRPResult.PlanningPosition.Add(consumptionModel);
+                    }
+
+                    consumptionModel.PlanningMRCons.RequiredQuantityUOM = -totalNeeded;
+                    consumptionModel.RequiredQuantity = deficit;
+
+                    bool isNew = false;
+                    (PlanningMRProposal planningMRProposal, InOrderPos inOrderPos) = GetPresentInOrderPosPlanning(consumptionModel);
+                    if (inOrderPos == null)
+                    {
+                        inOrderPos = InOrderPos.NewACObject(databaseApp, defaultInOrder);
+                        inOrderPos.Material = material;
+                        inOrderPos.TargetQuantityUOM = deficit;
+                        inOrderPos.TargetQuantity = deficit;
+                        inOrderPos.TargetDeliveryDate = consumptionDate;
+                        isNew = true;
+                    }
+                    else
+                    {
+                        inOrderPos.TargetQuantityUOM = deficit;
+                        inOrderPos.TargetQuantity = deficit;
+                    }
+
+                    if (isNew)
+                    {
+                        PlanningMRPos lastPlanningPos = consumptionModel.PlanningMRCons.PlanningMRPos_PlanningMRCons
+                            .OrderByDescending(c => c.Sequence)
+                            .FirstOrDefault() ?? GetInitialPlanningMRPos(databaseApp, consumptionModel.PlanningMRCons, consumptionDate);
+
+                        AddInOrderProposalAndPos(databaseApp, inOrderPos, consumptionModel.PlanningMRCons, lastPlanningPos);
+                    }
+
+                    consumptionModel.FulfillmentInOrderPosition = inOrderPos;
+                }
+            }
+
+            MsgWithDetails saveResult = databaseApp.ACSaveChanges();
+            if (saveResult != null && !saveResult.IsSucceded())
+            {
+                mRPResult.Msg.AddDetailMessage(saveResult);
+            }
+
             return mRPResult;
         }
 
@@ -1028,6 +1213,43 @@ namespace gip.mes.facility
                 mRPResult.NotDetectedPartnerInOrder.InOrderDate = DateTime.Now;
                 mRPResult.NotDetectedPartnerInOrder.DistributorOrderNo = "";
                 mRPResult.NotDetectedPartnerInOrder.TargetDeliveryDate = mRPResult.NotDetectedPartnerInOrder.InOrderDate;
+
+                // The InOrder requires a distributor (FK_InOrder_CompanyID). Pick a fallback company
+                // because the wizard creates the order without a partner selection (ported from the
+                // mrp-playground fallback cascade): IsDistributor first, then IsCustomer, then any
+                // company already used on orders, then any company at all. The planner can change
+                // the distributor in the purchase dialog afterwards.
+                Guid? distributorCompanyID = databaseApp.Company
+                    .Where(c => c.IsDistributor && c.IsActive)
+                    .Select(c => (Guid?)c.CompanyID)
+                    .FirstOrDefault();
+                if (distributorCompanyID == null)
+                {
+                    distributorCompanyID = databaseApp.Company
+                        .Where(c => c.IsCustomer && c.IsActive)
+                        .Select(c => (Guid?)c.CompanyID)
+                        .FirstOrDefault();
+                }
+                if (distributorCompanyID == null)
+                {
+                    distributorCompanyID = databaseApp.InOrder
+                        .Select(o => (Guid?)o.DistributorCompanyID)
+                        .FirstOrDefault();
+                }
+                if (distributorCompanyID == null)
+                {
+                    distributorCompanyID = databaseApp.OutOrder
+                        .Select(o => (Guid?)o.CustomerCompanyID)
+                        .FirstOrDefault();
+                }
+                if (distributorCompanyID == null)
+                {
+                    distributorCompanyID = databaseApp.Company
+                        .Select(c => (Guid?)c.CompanyID)
+                        .FirstOrDefault();
+                }
+                if (distributorCompanyID != null)
+                    mRPResult.NotDetectedPartnerInOrder.DistributorCompanyID = distributorCompanyID.Value;
 
                 databaseApp.InOrder.Add(mRPResult.NotDetectedPartnerInOrder);
             }
@@ -1049,7 +1271,6 @@ namespace gip.mes.facility
                     c.InOrderPos != null
                     && c.InOrderPos.MaterialID == consumptionModel.PlanningMRCons.MaterialID
                     && c.PlanningMRCons.ConsumptionDate == consumptionModel.PlanningMRCons.ConsumptionDate
-                    && c.ProdOrderPartslist != null
                 );
 
 

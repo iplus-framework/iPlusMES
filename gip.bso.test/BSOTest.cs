@@ -18,7 +18,7 @@ using System.Threading.Tasks;
 
 namespace gip.bso.test
 {
-    [ACClassInfo(Const.PackName_VarioDevelopment, "en{'BSOTest'}de{'BSOTest'}", Global.ACKinds.TACBSO, Global.ACStorableTypes.NotStorable, true, true, Const.QueryPrefix + Material.ClassName)]
+    [ACClassInfo(Const.PackName_VarioDevelopment, "en{'BSOTest'}de{'BSOTest'}", Global.ACKinds.TACBSO, Global.ACStorableTypes.NotStorable, true, true)]
     public partial class BSOTest : ACBSOvb
     {
         #region constants

@@ -58,7 +58,7 @@ namespace gip.bso.manufacturing
         ActivatePlanning() asks for confirmation (Question50098) and activates the planning in a background worker: production orders are created from the planning proposals. RefreshPlanningData() reloads the planning details.
         Visit the https://github.com/search?q=org%3Aiplus-framework%20BSOMRPPlanning&type=code on github to read the source code and get a full understanding, or use the github MCP API and search for the class name.
         ")]
-    public class BSOMRPPlanning : ACBSOvbNav
+    public partial class BSOMRPPlanning : ACBSOvbNav
     {
         #region const
 
@@ -80,8 +80,11 @@ namespace gip.bso.manufacturing
         {
             if (!base.ACInit(startChildMode))
                 return false;
-            _PlanningHorizonFrom = DateTime.Now.Date;
-            _PlanningHorizonTo = _PlanningHorizonFrom.AddDays(7);
+            // suggested period: Monday-Sunday of the current week (same convention as the test-data generator)
+            DateTime today = DateTime.Now.Date;
+            int daysSinceMonday = ((int)today.DayOfWeek - (int)DayOfWeek.Monday + 7) % 7;
+            _PlanningHorizonFrom = today.AddDays(-daysSinceMonday);
+            _PlanningHorizonTo = _PlanningHorizonFrom.AddDays(6);
 
             _ProdOrderManager = ACProdOrderManager.ACRefToServiceInstance(this);
             if (_ProdOrderManager == null)
@@ -341,6 +344,15 @@ namespace gip.bso.manufacturing
                     AccessPrimary.Selected = value;
                     OnPropertyChanged();
                     LoadPlanningDetails();
+                    // Finished plans open their results view (timeline / generated ProdOrders / InOrders
+                    // tabs) immediately — no wizard start needed. Active plans keep the explicit start.
+                    if (value != null
+                        && value.PlanningMRPhaseIndex >= (short)MRPPlanningPhaseEnum.Finished
+                        && WizardPhase == MRPPlanningPhaseEnum.None)
+                    {
+                        WizardPhase = MRPPlanningPhaseEnum.Finished;
+                        ResetWorkflowLists();
+                    }
                 }
             }
         }

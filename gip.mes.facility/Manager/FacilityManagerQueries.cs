@@ -988,79 +988,177 @@ EF.CompileQuery<DatabaseApp, Guid, Guid, Guid?, bool, IEnumerable<FacilityCharge
 
         public virtual (IEnumerable<FacilityCharge> FacilityCharges, Msg Message) GetFacilityChargesUsageRule(DatabaseApp dbApp, Guid facilityChargeID)
         {
-            IEnumerable<FacilityCharge> charges = s_cQry_GetFacilityCharge(dbApp, facilityChargeID);
+            return GetFacilityChargesUsageRule(dbApp, facilityChargeID, this.FacilityChargeUsageValidation, this.FacilityChargeExpirationValidation);
+        }
 
-            if (FacilityChargeUsageValidation != FacilityChargeUsageValidationEnum.None)
+        public virtual (IEnumerable<FacilityCharge> FacilityCharges, Msg Message) GetFacilityChargesUsageRule(
+            DatabaseApp dbApp, 
+            Guid facilityChargeID, 
+            FacilityChargeUsageValidationEnum facilityChargeUsageValidation, 
+            FacilityChargeExpirationValidationEnum facilityChargeExpirationValidation)
+        {
+            IEnumerable<FacilityCharge> charges = null;
+            if (dbApp != null)
+            {
+                charges = s_cQry_GetFacilityCharge(dbApp, facilityChargeID);
+            }
+            return GetFacilityChargesUsageRule(charges, facilityChargeUsageValidation, facilityChargeExpirationValidation);
+        }
+
+        public virtual (IEnumerable<FacilityCharge> FacilityCharges, Msg Message) GetFacilityChargesUsageRule(
+            FacilityCharge charge, 
+            FacilityChargeUsageValidationEnum facilityChargeUsageValidation, 
+            FacilityChargeExpirationValidationEnum facilityChargeExpirationValidation)
+        {
+            FacilityCharge[] charges = charge != null ? new FacilityCharge[] { charge } : new FacilityCharge[0];
+            return GetFacilityChargesUsageRule((IEnumerable<FacilityCharge>)charges, facilityChargeUsageValidation, facilityChargeExpirationValidation);
+        }
+
+        public virtual (IEnumerable<FacilityCharge> FacilityCharges, Msg Message) GetFacilityChargesUsageRule(
+            IEnumerable<FacilityCharge> charges, 
+            FacilityChargeUsageValidationEnum facilityChargeUsageValidation, 
+            FacilityChargeExpirationValidationEnum facilityChargeExpirationValidation)
+        {
+            if (facilityChargeUsageValidation != FacilityChargeUsageValidationEnum.None || facilityChargeExpirationValidation != FacilityChargeExpirationValidationEnum.None)
             {
                 FacilityCharge charge = charges.FirstOrDefault();
                 if (charge != null)
                 {
+                    DateTime? expDate = null;
+                    bool isExpired = false;
+                    bool isExpProhibited = false;
+                    bool isExpWarning = false;
+
+                    if (facilityChargeExpirationValidation != FacilityChargeExpirationValidationEnum.None)
+                    {
+                        expDate = charge.FacilityLot?.ExpirationDate;
+                        if (expDate.HasValue && expDate.Value.Date < DateTime.Today)
+                        {
+                            isExpired = true;
+                            isExpProhibited = facilityChargeExpirationValidation == FacilityChargeExpirationValidationEnum.Prohibited;
+                            isExpWarning = facilityChargeExpirationValidation == FacilityChargeExpirationValidationEnum.Warning;
+                        }
+                    }
+
+                    bool isSeqViolated = false;
+                    bool isSeqForced = false;
+                    bool isSeqWarning = false;
+                    FacilityCharge expectedFC = null;
+                    Msg seqForcedMsg = null;
+                    Msg seqWarningMsg = null;
+
                     Facility facility = charge.Facility;
-
-                    if (FacilityChargeUsageValidation == FacilityChargeUsageValidationEnum.FIFO|| FacilityChargeUsageValidation == FacilityChargeUsageValidationEnum.FIFOForced)
+                    if (facility != null && facilityChargeUsageValidation != FacilityChargeUsageValidationEnum.None)
                     {
-                        FacilityCharge oldestFC = facility.FacilityCharge_Facility.Where(c => c.MaterialID == charge.MaterialID && !c.NotAvailable).OrderBy(o => o.FillingDate).FirstOrDefault();
-                        if (charge.FacilityChargeID == oldestFC.FacilityChargeID)
+                        if (facilityChargeUsageValidation == FacilityChargeUsageValidationEnum.FIFO || facilityChargeUsageValidation == FacilityChargeUsageValidationEnum.FIFOForced)
                         {
-                            return (charges, null);
-                        }
-                        else
-                        {
-                            if (FacilityChargeUsageValidation == FacilityChargeUsageValidationEnum.FIFOForced)
+                            expectedFC = facility.FacilityCharge_Facility.Where(c => c.MaterialID == charge.MaterialID && !c.NotAvailable).OrderBy(o => o.FillingDate).FirstOrDefault();
+                            if (expectedFC != null && charge.FacilityChargeID != expectedFC.FacilityChargeID)
                             {
-                                //Info50112: This is not the oldest quant for this material in this facility. Please scan the oldest quant. {0}
-                                return (charges, new Msg(this, eMsgLevel.Info, nameof(FacilityManager), nameof(GetFacilityChargesUsageRule), 1014, "Info50112", eMsgButton.OK, oldestFC.ToString()));
+                                isSeqViolated = true;
+                                isSeqForced = facilityChargeUsageValidation == FacilityChargeUsageValidationEnum.FIFOForced;
+                                isSeqWarning = !isSeqForced;
+
+                                // Info50113
+                                // FacilityManager
+                                // This is not the oldest quant for this material in this storage place. Please scan the oldest quant: {0}.
+                                // Dies ist nicht das älteste Quant für dieses Material auf diesem Lagerplatz. Bitte scannen Sie das älteste Quant: {0}.
+                                seqForcedMsg = new Msg(this, eMsgLevel.Info, nameof(FacilityManager), nameof(GetFacilityChargesUsageRule), 1014, "Info50113", eMsgButton.OK, expectedFC.ToString());
+
+                                // Question50131
+                                // FacilityManager
+                                // This is not the oldest quant for this material in this storage place. Are you sure that you want to continue with this quant?
+                                // Dies ist nicht das älteste Quant für dieses Material auf diesem Lagerplatz. Sind Sie sicher, dass Sie mit diesem Quant fortfahren möchten?
+                                seqWarningMsg = new Msg(this, eMsgLevel.Question, nameof(FacilityManager), nameof(GetFacilityChargesUsageRule), 1019, "Question50131", eMsgButton.YesNo);
                             }
-                            else
+                        }
+                        else if (facilityChargeUsageValidation == FacilityChargeUsageValidationEnum.LIFO || facilityChargeUsageValidation == FacilityChargeUsageValidationEnum.LIFOForced)
+                        {
+                            expectedFC = facility.FacilityCharge_Facility.Where(c => c.MaterialID == charge.MaterialID && !c.NotAvailable).OrderByDescending(o => o.FillingDate).FirstOrDefault();
+                            if (expectedFC != null && charge.FacilityChargeID != expectedFC.FacilityChargeID)
                             {
-                                //Question50127: This is not the oldest quant for this material in this facility. Are you sure that you want continue with this quant?
-                                return (charges, new Msg(this, eMsgLevel.Question, nameof(FacilityManager), nameof(GetFacilityChargesUsageRule), 1019, "Question50127", eMsgButton.YesNo));
+                                isSeqViolated = true;
+                                isSeqForced = facilityChargeUsageValidation == FacilityChargeUsageValidationEnum.LIFOForced;
+                                isSeqWarning = !isSeqForced;
+
+                                // Info50115
+                                // FacilityManager
+                                // This is not the youngest quant for this material in this storage place. Please scan the youngest quant: {0}.
+                                // Dies ist nicht das jüngste Quant für dieses Material auf diesem Lagerplatz. Bitte scannen Sie das jüngste Quant: {0}.
+                                seqForcedMsg = new Msg(this, eMsgLevel.Info, nameof(FacilityManager), nameof(GetFacilityChargesUsageRule), 1043, "Info50115", eMsgButton.OK, expectedFC.ToString());
+
+                                // Question50132
+                                // FacilityManager
+                                // This is not the youngest quant for this material in this storage place. Are you sure that you want to continue with this quant?
+                                // Dies ist nicht das jüngste Quant für dieses Material auf diesem Lagerplatz. Sind Sie sicher, dass Sie mit diesem Quant fortfahren möchten?
+                                seqWarningMsg = new Msg(this, eMsgLevel.Question, nameof(FacilityManager), nameof(GetFacilityChargesUsageRule), 1041, "Question50132", eMsgButton.YesNo);
+                            }
+                        }
+                        else if (facilityChargeUsageValidation == FacilityChargeUsageValidationEnum.ExpirationFirst || facilityChargeUsageValidation == FacilityChargeUsageValidationEnum.ExpirationFirstForced)
+                        {
+                            expectedFC = facility.FacilityCharge_Facility.Where(c => c.MaterialID == charge.MaterialID && !c.NotAvailable).OrderBy(o => o.FacilityLot?.ExpirationDate ?? DateTime.MaxValue).FirstOrDefault();
+                            if (expectedFC != null && charge.FacilityChargeID != expectedFC.FacilityChargeID)
+                            {
+                                isSeqViolated = true;
+                                isSeqForced = facilityChargeUsageValidation == FacilityChargeUsageValidationEnum.ExpirationFirstForced;
+                                isSeqWarning = !isSeqForced;
+
+                                // Info50116
+                                // FacilityManager
+                                // This is not the quant with the earliest expiration date for this material in this storage place. Please scan the quant with the earliest expiration date: {0}.
+                                // Dies ist nicht das Quant mit dem frühesten Verfallsdatum für dieses Material auf diesem Lagerplatz. Bitte scannen Sie das Quant mit dem frühesten Verfallsdatum: {0}.
+                                seqForcedMsg = new Msg(this, eMsgLevel.Info, nameof(FacilityManager), nameof(GetFacilityChargesUsageRule), 1073, "Info50116", eMsgButton.OK, expectedFC.ToString());
+
+                                // Question50133
+                                // FacilityManager
+                                // This is not the quant with the earliest expiration date for this material in this storage place. Are you sure that you want to continue with this quant?
+                                // Dies ist nicht das Quant mit dem frühesten Verfallsdatum für dieses Material auf diesem Lagerplatz. Sind Sie sicher, dass Sie mit diesem Quant fortfahren möchten?
+                                seqWarningMsg = new Msg(this, eMsgLevel.Question, nameof(FacilityManager), nameof(GetFacilityChargesUsageRule), 1074, "Question50133", eMsgButton.YesNo);
                             }
                         }
                     }
 
-                    else if (FacilityChargeUsageValidation == FacilityChargeUsageValidationEnum.LIFO || FacilityChargeUsageValidation == FacilityChargeUsageValidationEnum.LIFOForced)
+                    // 1. Priority: Hard blocks (Info)
+                    if (isExpired && isExpProhibited)
                     {
-                        FacilityCharge newestFC = facility.FacilityCharge_Facility.Where(c => c.MaterialID == charge.MaterialID && !c.NotAvailable).OrderByDescending(o => o.FillingDate).FirstOrDefault();
-                        if (charge.FacilityChargeID == newestFC.FacilityChargeID)
-                        {
-                            return (charges, null);
-                        }
-                        else
-                        {
-                            if (FacilityChargeUsageValidation == FacilityChargeUsageValidationEnum.LIFOForced)
-                            {
-                                //Info50113:This is not the youngest quant for this material in this facility. Please scan the youngest quant. {0}
-                                return (charges, new Msg(this, eMsgLevel.Info, nameof(FacilityManager), nameof(GetFacilityChargesUsageRule), 1036, "Info50113", eMsgButton.OK, newestFC.ToString()));
-                            }
-                            else
-                            {
-                                //Question50128: This is not the youngest quant for this material in this facility. Are you sure that you want continue with this quant?
-                                return (charges, new Msg(this, eMsgLevel.Question, nameof(FacilityManager), nameof(GetFacilityChargesUsageRule), 1041, "Question50128", eMsgButton.YesNo));
-                            }
-                        }
+                        // Info50117
+                        // FacilityManager
+                        // The expiration date ({0}) for this quant has passed. Usage of expired quants is prohibited.
+                        // Das Verfallsdatum ({0}) dieses Quants ist abgelaufen. Die Verwendung abgelaufener Quante ist nicht zulässig.
+                        Msg msg = new Msg(this, eMsgLevel.Info, nameof(FacilityManager), nameof(GetFacilityChargesUsageRule), 1080, "Info50117", eMsgButton.OK, expDate.Value.ToShortDateString());
+                        return (charges, msg);
                     }
 
-                    else if (FacilityChargeUsageValidation == FacilityChargeUsageValidationEnum.ExpirationFirst || FacilityChargeUsageValidation == FacilityChargeUsageValidationEnum.ExpirationFirstForced)
+                    if (isSeqViolated && isSeqForced)
                     {
-                        FacilityCharge newestFC = facility.FacilityCharge_Facility.Where(c => c.MaterialID == charge.MaterialID && !c.NotAvailable).OrderBy(o => o.FacilityLot.ExpirationDate).FirstOrDefault();
-                        if (charge.FacilityChargeID == newestFC.FacilityChargeID)
-                        {
-                            return (charges, null);
-                        }
-                        else
-                        {
-                            if (FacilityChargeUsageValidation == FacilityChargeUsageValidationEnum.ExpirationFirstForced)
-                            {
-                                //Info50114: This is not the quant with the earliest expiration date for this material in this facility. Please scan the quant with the earliest expiration date. {0}
-                                return (charges, new Msg(this, eMsgLevel.Info, nameof(FacilityManager), nameof(GetFacilityChargesUsageRule), 1058, "Info50114", eMsgButton.OK, newestFC.ToString()));
-                            }
-                            else
-                            {
-                                //Question50129: This is not the quant with the earliest expiration date for this material in this facility. Are you sure that you want continue with this quant?
-                                return (charges, new Msg(this, eMsgLevel.Question, nameof(FacilityManager), nameof(GetFacilityChargesUsageRule), 1063, "Question50129", eMsgButton.YesNo));
-                            }
-                        }
+                        return (charges, seqForcedMsg);
+                    }
+
+                    // 2. Priority: Warnings (Question)
+                    // Variant C: Combined question if both rules are violated as Warning
+                    if (isExpired && isExpWarning && isSeqViolated && isSeqWarning)
+                    {
+                        // Question50135
+                        // FacilityManager
+                        // The expiration date ({0}) for this quant has passed and this is not the recommended quant ({1}) for this storage place. Are you sure that you want to continue with this quant?
+                        // Das Verfallsdatum ({0}) dieses Quants ist abgelaufen und dies ist nicht das empfohlene Quant ({1}) auf diesem Lagerplatz. Sind Sie sicher, dass Sie mit diesem Quant fortfahren möchten?
+                        Msg msg = new Msg(this, eMsgLevel.Question, nameof(FacilityManager), nameof(GetFacilityChargesUsageRule), 1082, "Question50135", eMsgButton.YesNo, expDate.Value.ToShortDateString(), expectedFC?.ToString());
+                        return (charges, msg);
+                    }
+
+                    if (isExpired && isExpWarning)
+                    {
+                        // Question50134
+                        // FacilityManager
+                        // The expiration date ({0}) for this quant has passed. Are you sure that you want to continue with this quant?
+                        // Das Verfallsdatum ({0}) dieses Quants ist abgelaufen. Sind Sie sicher, dass Sie mit diesem Quant fortfahren möchten?
+                        Msg msg = new Msg(this, eMsgLevel.Question, nameof(FacilityManager), nameof(GetFacilityChargesUsageRule), 1081, "Question50134", eMsgButton.YesNo, expDate.Value.ToShortDateString());
+                        return (charges, msg);
+                    }
+
+                    if (isSeqViolated && isSeqWarning)
+                    {
+                        return (charges, seqWarningMsg);
                     }
                 }
             }

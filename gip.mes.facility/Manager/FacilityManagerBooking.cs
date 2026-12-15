@@ -2270,6 +2270,17 @@ namespace gip.mes.facility
             }
             else
             {
+                // Bei Nullbestands-Buchung ("Silo leer") wird die Silo-Belegung nachfolgend in BookingOn_Facility_Common ohnehin aufgehoben.
+                // In diesem Fall darf die Material-/Rezept-Belegung weder geändert noch geprüft werden,
+                // weil während der Stackbuchung noch Chargen mit anderem Material im Silo liegen können.
+                if ((BP != null)
+                    && (BP.BookingType == GlobalApp.FacilityBookingType.ZeroStock_Facility_BulkMaterial)
+                    && (BP.ParamsAdjusted != null) && (BP.ParamsAdjusted.MDZeroStockState != null)
+                    && ((BP.ParamsAdjusted.MDZeroStockState.ZeroStockState == MDZeroStockState.ZeroStockStates.BookToZeroStock)
+                        || (BP.ParamsAdjusted.MDZeroStockState.ZeroStockState == MDZeroStockState.ZeroStockStates.SetNotAvailable))
+                    && !facility.ShouldLeaveMaterialOccupation)
+                    return Global.ACMethodResultState.Succeeded;
+
                 // Falls nicht belegt mit Material
                 if (facility.Material == null)
                 {

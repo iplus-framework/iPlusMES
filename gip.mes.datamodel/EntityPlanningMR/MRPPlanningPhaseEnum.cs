@@ -6,6 +6,7 @@ namespace gip.mes.datamodel
     [ACClassInfo(Const.PackName_VarioSystem, "en{'MRP planning phases'}de{'MRP-Planungsphasen'}", Global.ACKinds.TACEnum, QRYConfig = "gip.mes.datamodel.ACValueListMRPPlanningPhaseEnum")]
     public enum MRPPlanningPhaseEnum : short
     {
+        None = -1,
         PlanDefinition = 0,
         MaterialSelection = 1,
         ConsumptionBased = 2,

@@ -1314,7 +1314,94 @@ namespace gip.mes.facility
         /// </summary>
         private Global.ACMethodResultState BookingOn_Facility_Material(ACMethodBooking BP)
         {
-            return BookingOn_Facility_Common(BP);
+            Global.ACMethodResultState bookingResult = BookingOn_Facility_Common(BP);
+            if ((bookingResult == Global.ACMethodResultState.Failed) || (bookingResult == Global.ACMethodResultState.Notpossible))
+                return bookingResult;
+
+            // Follow-Up-Buchung: Restmenge einer reservierten Charge nach der Abgangsbuchung auf Nullbestand buchen, falls diese unterhalb der konfigurierten Toleranz liegen
+            return BookReservedChargesToZeroIfBelowTolerance(BP);
+        }
+
+        /// <summary>
+        /// Follow-up posting for case 3.1.:
+        /// After the stack calculator has determined which charges of a material subject to lot reservation are debited
+        /// and the outward posting has already been executed, the remaining quantity of those posted charges is checked
+        /// whose lot is reserved on the production order position (same sources as in the stack calculator: reservations
+        /// of the ProdOrderPartslistPos respectively the PickingPos). If the remaining quantity of an affected charge is
+        /// below the configured value <see cref="ReservationZeroBookingTolerance"/> (in quantity unit of the material),
+        /// then it is posted to 0 in a separate zero-stock posting (analogous to the posting behaviour ZeroStock*).
+        /// For outward postings that are not based on a production consumption with lot reservation, no follow-up posting is performed.
+        /// </summary>
+        private Global.ACMethodResultState BookReservedChargesToZeroIfBelowTolerance(ACMethodBooking BP)
+        {
+            Global.ACMethodResultState bookingResult = Global.ACMethodResultState.Succeeded;
+            double zeroBookingTolerance = ReservationZeroBookingTolerance;
+            if ((zeroBookingTolerance <= double.Epsilon) || (BP == null))
+                return bookingResult;
+
+            // Consider only charges whose lot is reserved on the production order position
+            // (same sources as in StackCalculator.InternCalculateInOut)
+            Guid[] reservedLots = null;
+            if (   (BP.PartslistPosRelation != null)
+                && (BP.PartslistPosRelation.SourceProdOrderPartslistPos != null)
+                && BP.PartslistPosRelation.SourceProdOrderPartslistPos.FacilityReservation_ProdOrderPartslistPos.Any())
+            {
+                reservedLots = BP.PartslistPosRelation.SourceProdOrderPartslistPos.FacilityReservation_ProdOrderPartslistPos
+                                    .Select(c => c.FacilityLotID.Value)
+                                    .ToArray();
+            }
+            else if ((BP.PickingPos != null)
+                && BP.PickingPos.FacilityReservation_PickingPos.Any())
+            {
+                reservedLots = BP.PickingPos.FacilityReservation_PickingPos
+                                    .Where(c => c.FacilityLotID.HasValue && !c.VBiACClassID.HasValue)
+                                    .Select(c => c.FacilityLotID.Value)
+                                    .ToArray();
+            }
+
+            // No production consumption on reserved lots (respectively no reservation on the order position): no zero-stock follow-up posting
+            if ((reservedLots == null) || (reservedLots.Length == 0))
+                return bookingResult;
+
+            List<FacilityCharge> quantsForZeroBooking = new List<FacilityCharge>();
+            foreach (FacilityBookingCharge posting in BP.CreatedPostings)
+            {
+                // Consider only outward postings on a charge
+                if (posting.OutwardFacilityCharge == null)
+                    continue;
+
+                FacilityCharge outwardFacilityCharge = posting.OutwardFacilityCharge;
+                // Nur reservierte Chargen, die bisher noch nicht auf Nullbestand gebucht worden sind
+                if (outwardFacilityCharge.NotAvailable
+                    || !outwardFacilityCharge.FacilityLotID.HasValue
+                    || !reservedLots.Contains(outwardFacilityCharge.FacilityLotID.Value))
+                    continue;
+
+                // Restmenge der Charge nach der Abgangsbuchung, gemessen in Mengeneinheit des Materials
+                double remainingQuantityUOM = outwardFacilityCharge.StockQuantityUOM;
+                if ((remainingQuantityUOM > FacilityConst.C_ZeroStockCompare) && (remainingQuantityUOM <= zeroBookingTolerance))
+                {
+                    if (!quantsForZeroBooking.Contains(outwardFacilityCharge))
+                        quantsForZeroBooking.Add(outwardFacilityCharge);
+                }
+            }
+
+            foreach (FacilityCharge quantForZeroBooking in quantsForZeroBooking)
+            {
+                ACMethodBooking method = NewBookParamZeroStock(BP, quantForZeroBooking);
+                method.FacilityBooking = BP.FacilityBooking;
+                Global.ACMethodResultState bookingSubResult = BookingOn_FacilityCharge(method);
+                if ((bookingSubResult == Global.ACMethodResultState.Failed) || (bookingSubResult == Global.ACMethodResultState.Notpossible))
+                {
+                    BP.Merge(method.ValidMessage);
+                    return bookingSubResult;
+                }
+                else
+                {
+                    BP.FacilityBookings.Add(method);
+                }
+            }
+            return bookingResult;
         }
 
         /// <summary>
@@ -1544,6 +1631,18 @@ namespace gip.mes.facility
                                                                                                 false), BP);
                     }
                 }
+
+                // Silo leer / Nullbestand: Wenn die Silo-Belegung (Facility.Material) von den Materialien der vorhandenen Chargen abweicht,
+                // liefert die materialgefilterte Chargenliste keine Chargen. In diesem Fall alle vorhandenen Chargen des Silos auf Null buchen,
+                // da die ganze Silo-Belegung zurückgesetzt wird.
+                if (!facilityInwardChargeSubList.Any()
+                    && (cellInwardChargeList != null) && cellInwardChargeList.Any()
+                    && (BP.ParamsAdjusted.MDZeroStockState != null)
+                    && ((BP.ParamsAdjusted.MDZeroStockState.ZeroStockState == MDZeroStockState.ZeroStockStates.BookToZeroStock)
+                        || (BP.ParamsAdjusted.MDZeroStockState.ZeroStockState == MDZeroStockState.ZeroStockStates.SetNotAvailable)))
+                {
+                    facilityInwardChargeSubList = cellInwardChargeList;
+                }
             }
 
             if (BP.ParamsAdjusted.OutwardFacility != null && cellOutwardChargeList == null)
@@ -1644,6 +1743,18 @@ namespace gip.mes.facility
                         }
                     }
                 }
+            }
+
+            // Silo leer / Nullbestand (Auslagerung): Wenn die Silo-Belegung (Facility.Material) von den Materialien der vorhandenen Chargen abweicht,
+            // trotzdem alle vorhandenen Chargen des Silos auf Null buchen, da die ganze Silo-Belegung zurückgesetzt wird.
+            if ((BP.ParamsAdjusted.OutwardFacility != null)
+                && (facilityOutwardChargeSubList != null) && !facilityOutwardChargeSubList.Any()
+                && (cellOutwardChargeList != null) && cellOutwardChargeList.Any()
+                && (BP.ParamsAdjusted.MDZeroStockState != null)
+                && ((BP.ParamsAdjusted.MDZeroStockState.ZeroStockState == MDZeroStockState.ZeroStockStates.BookToZeroStock)
+                    || (BP.ParamsAdjusted.MDZeroStockState.ZeroStockState == MDZeroStockState.ZeroStockStates.SetNotAvailable)))
+            {
+                facilityOutwardChargeSubList = cellOutwardChargeList;
             }
 
             // Generiere Stack-Calculator
@@ -1940,6 +2051,11 @@ namespace gip.mes.facility
 
                         // Mache Stackbuchung
                         bookingResult = DoOutwardStackBooking(BP, stackItemListInOut, facilityOutwardChargeSubList);
+                        if ((bookingResult == Global.ACMethodResultState.Failed) || (bookingResult == Global.ACMethodResultState.Notpossible))
+                            return bookingResult;
+
+                        // Follow-up posting: post the remaining quantity of a reserved charge to zero stock after the outward posting, if it is below the configured tolerance
+                        bookingResult = BookReservedChargesToZeroIfBelowTolerance(BP);
                         if ((bookingResult == Global.ACMethodResultState.Failed) || (bookingResult == Global.ACMethodResultState.Notpossible))
                             return bookingResult;
 

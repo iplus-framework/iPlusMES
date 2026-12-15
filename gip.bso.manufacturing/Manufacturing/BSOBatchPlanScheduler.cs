@@ -3649,8 +3649,7 @@ namespace gip.bso.manufacturing
                     maintainOrderInfos.Add(maintainOrderInfo);
                 }
 
-                if (batchPlan.PlanState >= VD.GlobalApp.BatchPlanState.Paused
-                    || batchPlan.ProdOrderBatch_ProdOrderBatchPlan.Any())
+                if (batchPlan.PlanState >= VD.GlobalApp.BatchPlanState.Paused || batchPlan.ProdOrderBatch_ProdOrderBatchPlan.Any())
                 {
                     batchPlan.PlanState = VD.GlobalApp.BatchPlanState.Cancelled;
                     if (autoDeleteDependingBatchPlans)
@@ -3659,7 +3658,9 @@ namespace gip.bso.manufacturing
                     {
                         var mDProdOrderStateCancelled = VD.DatabaseApp.s_cQry_GetMDProdOrderState(DatabaseApp, VD.MDProdOrderState.ProdOrderStates.Cancelled).FirstOrDefault();
                         if (prodOrderPartslist.MDProdOrderState.ProdOrderState != mDProdOrderStateCancelled.ProdOrderState)
+                        {
                             SetProdorderPartslistState(mDProdOrderStateCancelled, null, prodOrderPartslist);
+                        }
                     }
                 }
                 else if (batchPlan.PlanState == VD.GlobalApp.BatchPlanState.Created)
@@ -3710,55 +3711,6 @@ namespace gip.bso.manufacturing
             }
         }
 
-
-        //[ACMethodCommand("SetBatchStateCancelled", "en{'Deactivate and remove'}de{'Deaktivieren und Entfernen'}", (short)MISort.Start, true)]
-        //public void SetBatchStateCancelled()
-        //{
-        //    ClearMessages();
-        //    if (!IsEnabledSetBatchStateCancelled())
-        //        return;
-        //    try
-        //    {
-        //        bool autoDeleteDependingBatchPlans = AutoRemoveMDSGroupFrom > 0
-        //                                                && AutoRemoveMDSGroupTo > 0
-        //                                                && SelectedScheduleForPWNode != null
-        //                                                && SelectedScheduleForPWNode.MDSchedulingGroup != null
-        //                                                && SelectedScheduleForPWNode.MDSchedulingGroup.MDSchedulingGroupIndex >= AutoRemoveMDSGroupFrom
-        //                                                && SelectedScheduleForPWNode.MDSchedulingGroup.MDSchedulingGroupIndex <= AutoRemoveMDSGroupTo;
-
-        //        if (Messages.Question(this, "Question50084", Global.MsgResult.Yes) == Global.MsgResult.Yes)
-        //        {
-        //            List<ProdOrderBatchPlan> selectedBatches = ProdOrderBatchPlanList.Where(c => c.IsSelected).ToList();
-        //            List<Guid> groupsForRefresh = new List<Guid>();
-        //            DoSetBatchStateCancelled(autoDeleteDependingBatchPlans, selectedBatches, ref groupsForRefresh);
-        //            DoRefreshLinesAfterBatchDelete(groupsForRefresh);
-        //        }
-        //    }
-        //    catch (Exception ex)
-        //    {
-        //        string msg = "";
-        //        Exception tmpEx = ex;
-        //        while (tmpEx != null)
-        //        {
-        //            msg += tmpEx.Message;
-        //            tmpEx = tmpEx.InnerException;
-        //        }
-
-        //        Msg errMsg = new Msg() { MessageLevel = eMsgLevel.Error, ACIdentifier = nameof(SetBatchStateCancelled), Message = msg };
-        //        SendMessage(errMsg);
-        //    }
-        //}
-
-        //public bool IsEnabledSetBatchStateCancelled()
-        //{
-        //    return
-        //        ProdOrderBatchPlanList != null
-        //        && ProdOrderBatchPlanList.Any(c => c.IsSelected)
-        //        && !ProdOrderBatchPlanList.Where(c => c.IsSelected).Any(c =>
-        //              NotAllowedStatesForBatchCancel.Contains(c.PlanStateIndex)
-        //        );
-        //}
-
         /// <summary>
         /// Method for new behavior deleting batch plans
         /// for test
@@ -3783,6 +3735,10 @@ namespace gip.bso.manufacturing
                     bool isSetBatchStateCancelledForTreeDelete = IsSetBatchStateCancelledForTreeDelete();
                     if (isSetBatchStateCancelledForTreeDelete)
                     {
+                        // Question50093
+                        // BSOBatchPlanScheduler
+                        // This order has other dependent suborders that are already planned. Do you also want to delete them and thus delete the entire order?
+                        // Dieser Auftrag hat weitere abhängige Unteraufträge die bereits geplant sind. Möchten Sie diese auch löschen und somit den ganzen Auftrag löschen?
                         Global.MsgResult answer = await Messages.YesNoCancelAsync(this, "Question50093");
                         if (answer == Global.MsgResult.Yes)
                         {
@@ -4223,7 +4179,8 @@ namespace gip.bso.manufacturing
                         foreach (VD.ProdOrderPartslist pl in allProdPartslists)
                             SetProdorderPartslistState(mDProdOrderStateCancelled, mDProdOrderStateCompleted, pl);
                     }
-                    if (!poInfo.PO.ProdOrderPartslist_ProdOrder.Any(c => c.MDProdOrderState.MDProdOrderStateIndex < (short)(short)VD.GlobalApp.BatchPlanState.Completed))
+                    bool anyShouldNotBeCompleted = poInfo.PO.ProdOrderPartslist_ProdOrder.SelectMany(c => c.ProdOrderBatchPlan_ProdOrderPartslist).Where(c => NotAllowedStatesForBatchCancel.Contains(c.PlanStateIndex)).Any();
+                    if (!poInfo.PO.ProdOrderPartslist_ProdOrder.Any(c => c.MDProdOrderState.MDProdOrderStateIndex < (short)VD.GlobalApp.BatchPlanState.Completed) && !anyShouldNotBeCompleted)
                     {
                         poInfo.PO.MDProdOrderState = mDProdOrderStateCompleted;
                     }
@@ -5352,8 +5309,9 @@ namespace gip.bso.manufacturing
 
             bool noBatchPlan = !partslist.ProdOrderBatchPlan_ProdOrderPartslist.Any();
             bool anyNotCompleted = partslist.ProdOrderBatchPlan_ProdOrderPartslist.Where(c => c.PlanStateIndex != (short)VD.GlobalApp.BatchPlanState.Completed).Any();
+            bool anyShouldNotBeCompleted = partslist.ProdOrderBatchPlan_ProdOrderPartslist.Where(c => NotAllowedStatesForBatchCancel.Contains(c.PlanStateIndex)).Any();
 
-            if (noBatchPlan || anyNotCompleted)
+            if ((noBatchPlan || anyNotCompleted) && !anyShouldNotBeCompleted)
             {
                 partslist.MDProdOrderState = mDProdOrderStateCancelled;
                 isSetState = true;

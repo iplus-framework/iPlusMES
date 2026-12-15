@@ -188,6 +188,14 @@ namespace gip.mes.facility
 
         }
 
+        // Project-specific hook: re-orders the charges sorted by the cascade above.
+        // Default: identity. NKG overrides this to move dummy lots (FacilityLot.ExternLotNo == C_DummyExtLotNo)
+        // to the end of the processing sequence when they are reserved on the order position.
+        protected virtual IEnumerable<FacilityCharge> SortFacilityChargeSequence(IEnumerable<FacilityCharge> sortedFacilityCharges, Guid[] reservedLots, ACMethodBooking BP)
+        {
+            return sortedFacilityCharges;
+        }
+
         private Global.ACMethodResultState ResetReleaseState(bool isInwardBooking, // false: Outward, true: Inward
                                 bool shiftBookingReverse, // false: normal, true: reverse booking
                                 bool negativeStockAllowed,
@@ -378,6 +386,9 @@ namespace gip.mes.facility
                     }
                 }
             }
+
+            // Hook for project-specific re-ordering of the processing sequence (e.g. move dummy lots to the end)
+            sortedFacilityCharges = SortFacilityChargeSequence(sortedFacilityCharges, reservedLots, BP);
 
             // StockIncrease: Inward and positive, Outward and negative
             // StockDecrease: Inward and negative, Outward and positive

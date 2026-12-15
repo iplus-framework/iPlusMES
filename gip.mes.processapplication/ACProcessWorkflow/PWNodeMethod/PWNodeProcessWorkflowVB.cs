@@ -1616,17 +1616,39 @@ namespace gip.mes.processapplication
                     }
                 }
 
-                if (result == StartNextBatchResult.CycleWait)
+            }
+            else if (IsTransport)
+            {
+                // Even if MaxIteration is reached, the assigned Picking must be finalized
+                // (PickingState = Finished / WaitOnManualClosing), when the last subworkflow has completed.
+                // ReadAndStartNextBatch performs this finalization, however a further subworkflow must not be started anymore.
+                Picking picking = CurrentPicking;
+                if (picking != null)
                 {
-                    CurrentACSubState = ACSubStateEnum.SMIdle;
+                    Guid? startNextBatchAtProjectID1;
+                    Guid? startNextBatchAtProjectID2;
+                    bool isLastBatch = false;
 
-                    using (ACMonitor.Lock(_20015_LockValue))
+                    result = ReadAndStartNextBatch(picking, out nextPickingPos, out startNextBatchAtProjectID1, out startNextBatchAtProjectID2, out isLastBatch);
+                    if (result == StartNextBatchResult.StartNextBatch)
                     {
-                        _PlanningWait = DateTime.Now.AddSeconds(30);
+                        // MaxIteration is reached: Don't start a further subworkflow, instead complete this node
+                        nextPickingPos = null;
+                        result = StartNextBatchResult.Done;
                     }
-                    SubscribeToProjectWorkCycle();
-                    return;
                 }
+            }
+
+            if (result == StartNextBatchResult.CycleWait)
+            {
+                CurrentACSubState = ACSubStateEnum.SMIdle;
+
+                using (ACMonitor.Lock(_20015_LockValue))
+                {
+                    _PlanningWait = DateTime.Now.AddSeconds(30);
+                }
+                SubscribeToProjectWorkCycle();
+                return;
             }
             UnSubscribeToProjectWorkCycle();
 

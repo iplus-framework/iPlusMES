@@ -143,5 +143,11 @@
       <None Include="VBControlScripts/2026-11-30 10-17_dlisak.zip">
         <CopyToOutputDirectory>Always</CopyToOutputDirectory>
       </None>
+    <None Include="VBControlScripts/2026-12-04 11-36_aagincic.zip">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </None>
+    <None Include="VBControlScripts/2026-12-07 17-37_dlisak.zip">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </None>
   </ItemGroup>
 </Project>

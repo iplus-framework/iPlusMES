@@ -40,7 +40,10 @@ namespace gip.mes.facility
             _RootStoreForVehicles = new ACPropertyConfigValue<string>(this, "RootStoreForVehicles", "");
             _DisplayMaterialOfQuant = new ACPropertyConfigValue<bool>(this, nameof(DisplayMaterialOfQuant), false);
             _FacilityChargeUsageValidation = new ACPropertyConfigValue<FacilityChargeUsageValidationEnum>(this, nameof(FacilityChargeUsageValidation), FacilityChargeUsageValidationEnum.None);
+            _FacilityChargeExpirationValidation = new ACPropertyConfigValue<FacilityChargeExpirationValidationEnum>(this, nameof(FacilityChargeExpirationValidation), FacilityChargeExpirationValidationEnum.None);
             _ZeroToleranceCheckMode = new ACPropertyConfigValue<ZeroToleranceCheckModeEnum>(this, nameof(ZeroToleranceCheckMode), ZeroToleranceCheckModeEnum.Direct);
+            _ReservationZeroBookingTolerance = new ACPropertyConfigValue<double>(this, "ReservationZeroBookingTolerance", 0.0);
+            _StandardCalculatorClassName = new ACPropertyConfigValue<string>(this, "StandardCalculatorClassName", nameof(StandardCalculator));
             CreateModuleConstants();
         }
 
@@ -48,6 +51,8 @@ namespace gip.mes.facility
         {
             InitModuleConstants();
             _ = RootStoreForVehicles;
+            _ = ReservationZeroBookingTolerance;
+            _ = StandardCalculatorClassName;
         }
 
         private ACPropertyConfigValue<int> _DayClosingDays;
@@ -415,6 +420,20 @@ namespace gip.mes.facility
             }
         }
 
+        private ACPropertyConfigValue<FacilityChargeExpirationValidationEnum> _FacilityChargeExpirationValidation;
+        [ACPropertyConfig("en{'Expiration validation for scanned LOT (quant)'}de{'Verfallsvalidierung für gescannte LOT (Quant)'}")]
+        public FacilityChargeExpirationValidationEnum FacilityChargeExpirationValidation
+        {
+            get
+            {
+                return _FacilityChargeExpirationValidation.ValueT;
+            }
+            set
+            {
+                _FacilityChargeExpirationValidation.ValueT = value;
+            }
+        }
+
 
         private ACPropertyConfigValue<ZeroToleranceCheckModeEnum> _ZeroToleranceCheckMode;
         /// <summary>
@@ -481,6 +500,32 @@ namespace gip.mes.facility
 
             return (acClassMethod, wfRunsBatches);
         }
+
+        private ACPropertyConfigValue<double> _ReservationZeroBookingTolerance;
+        /// <summary>
+        /// Tolerance for booking remaining quantity to zero stock when reservation is required and the rest quantity of the reserved quant is below this value
+        /// </summary>
+        [ACPropertyConfig("en{'Tolerance for booking remaining quantity to zero stock when reservation is required'}de{'Toleranz um Restmenge auf Nullbestand zu buchen wenn Reservierungspflichtig'}", DefaultValue = (double)0.0)]
+        public double ReservationZeroBookingTolerance
+        {
+            get { return _ReservationZeroBookingTolerance.ValueT; }
+            set { _ReservationZeroBookingTolerance.ValueT = value; }
+        }
+
+
+        private ACPropertyConfigValue<string> _StandardCalculatorClassName;
+        [ACPropertyConfig("en{'Standard calculator class name'}de{'Standardrechner Klassenname'}")]
+        public string StandardCalculatorClassName
+        {
+            get { return _StandardCalculatorClassName.ValueT; }
+            set { _StandardCalculatorClassName.ValueT = value; }
+        }
+
+        public virtual string GetStandardCalculatorClassName()
+        {
+            return StandardCalculatorClassName;
+        }
+
     }
 }
 

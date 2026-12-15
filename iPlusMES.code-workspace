@@ -10,10 +10,10 @@
 			"path": "../Avalonia"
 		},
 		{
-			"path": "../Avalonia.Controls.DataGrid"
+			"path": "../Xaml.Behaviors"
 		},
 		{
-			"path": "../../Misc/wpf"
+			"path": "../Avalonia.Controls.DataGrid"
 		}
 	],
 	"settings": {
