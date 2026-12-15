@@ -4064,7 +4064,8 @@ namespace gip.bso.manufacturing
                         foreach (VD.ProdOrderPartslist pl in allProdPartslists)
                             SetProdorderPartslistState(mDProdOrderStateCancelled, mDProdOrderStateCompleted, pl);
                     }
-                    if (!poInfo.PO.ProdOrderPartslist_ProdOrder.Any(c => c.MDProdOrderState.MDProdOrderStateIndex < (short)(short)VD.GlobalApp.BatchPlanState.Completed))
+                    bool anyShouldNotBeCompleted = poInfo.PO.ProdOrderPartslist_ProdOrder.SelectMany(c => c.ProdOrderBatchPlan_ProdOrderPartslist).Where(c => NotAllowedStatesForBatchCancel.Contains(c.PlanStateIndex)).Any();
+                    if (!poInfo.PO.ProdOrderPartslist_ProdOrder.Any(c => c.MDProdOrderState.MDProdOrderStateIndex < (short)(short)VD.GlobalApp.BatchPlanState.Completed) && !anyShouldNotBeCompleted)
                     {
                         poInfo.PO.MDProdOrderState = mDProdOrderStateCompleted;
                     }
