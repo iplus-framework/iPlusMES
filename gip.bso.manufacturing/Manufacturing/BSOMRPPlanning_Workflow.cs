@@ -23,13 +23,13 @@ namespace gip.bso.manufacturing
 
         /// <summary>Creates a planning via the manager workflow (PlanDefinition phase).</summary>
         [ACMethodInfo("WorkflowCreatePlanning", "en{'New planning (wizard)'}de{'Neue Planung (Wizard)'}", 200)]
-        public void WorkflowCreatePlanning()
+        public async void WorkflowCreatePlanning()
         {
             if (!IsEnabledWorkflowCreatePlanning())
                 return;
 
             MsgWithDetails msg = PlanningMRManager.CreatePlanningMR(DatabaseApp, WorkflowSuggestedName(), PlanningHorizonFrom.Date, PlanningHorizonTo.Date, "workflow");
-            Messages.MsgAsync(msg);
+            await Messages.MsgAsync(msg);
             if (!msg.IsSucceded())
                 return;
 
@@ -60,7 +60,7 @@ namespace gip.bso.manufacturing
         /// visible WizardPhase from the plan's current phase and refreshes the step grids.
         /// </summary>
         [ACMethodInfo("WorkflowStartPlanning", "en{'Start planning (wizard)'}de{'Planung starten (Wizard)'}", 200)]
-        public void WorkflowStartPlanning()
+        public async void WorkflowStartPlanning()
         {
             if (!IsEnabledWorkflowStartPlanning())
                 return;
@@ -86,7 +86,7 @@ namespace gip.bso.manufacturing
         /// Unsaved field edits are discarded by the toolbar Undo, saved by the toolbar Save.
         /// </summary>
         [ACMethodInfo("WorkflowStopPlanning", "en{'Stop planning (wizard)'}de{'Planung beenden (Wizard)'}", 202)]
-        public void WorkflowStopPlanning()
+        public async void WorkflowStopPlanning()
         {
             if (!IsEnabledWorkflowStopPlanning())
                 return;
@@ -106,13 +106,13 @@ namespace gip.bso.manufacturing
         /// PlanDefinition -> MaterialSelection (the wizard's step-1 confirm).
         /// </summary>
         [ACMethodInfo("WorkflowConfirmDefine", "en{'Confirm definition (wizard)'}de{'Definition bestätigen (Wizard)'}", 200)]
-        public void WorkflowConfirmDefine()
+        public async void WorkflowConfirmDefine()
         {
             if (!IsEnabledWorkflowStep())
                 return;
             MsgWithDetails msg = PlanningMRManager.ConfirmDefinePlanning(DatabaseApp, CurrentPlanningMR,
                 CurrentPlanningMR.PlanningName, CurrentPlanningMR.RangeFrom ?? DateTime.Now.Date, CurrentPlanningMR.RangeTo ?? DateTime.Now.Date.AddDays(1));
-            Messages.MsgAsync(msg);
+            await Messages.MsgAsync(msg);
             if (msg.IsSucceded())
                 ReloadWorkflowData();
         }
@@ -123,7 +123,7 @@ namespace gip.bso.manufacturing
         }
 
         [ACMethodInfo("WorkflowSelectMaterials", "en{'Confirm selection (wizard)'}de{'Auswahl bestätigen (Wizard)'}", 201)]
-        public void WorkflowSelectMaterials()
+        public async void WorkflowSelectMaterials()
         {
             if (!IsEnabledWorkflowStep())
                 return;
@@ -140,12 +140,12 @@ namespace gip.bso.manufacturing
             {
                 MsgWithDetails warn = new MsgWithDetails();
                 warn.AddDetailMessage(new Msg() { MessageLevel = eMsgLevel.Warning, Message = "No materials selected." });
-                Messages.MsgAsync(warn);
+                await Messages.MsgAsync(warn);
                 return;
             }
 
             MsgWithDetails msg = PlanningMRManager.SelectMaterials(DatabaseApp, CurrentPlanningMR, materialNos);
-            Messages.MsgAsync(msg);
+            await Messages.MsgAsync(msg);
             if (msg.IsSucceded())
                 ReloadWorkflowData();
         }
@@ -162,14 +162,14 @@ namespace gip.bso.manufacturing
 
         /// <summary>Confirms consumption estimates (ConsumptionBased phase, skip-path for RB-only).</summary>
         [ACMethodInfo("WorkflowConfirmConsumption", "en{'Confirm consumption (wizard)'}de{'Verbrauch bestätigen (Wizard)'}", 202)]
-        public void WorkflowConfirmConsumption()
+        public async void WorkflowConfirmConsumption()
         {
             if (!IsEnabledWorkflowStep())
                 return;
 
             System.Collections.Generic.Dictionary<PlanningMRCons, (double Estimated, double Correction)> quantities = WorkflowConsumptionQuantities;
             MsgWithDetails msg = PlanningMRManager.ConfirmConsumption(DatabaseApp, CurrentPlanningMR, quantities);
-            Messages.MsgAsync(msg);
+            await Messages.MsgAsync(msg);
             if (msg.IsSucceded())
                 ReloadWorkflowData();
         }
@@ -181,7 +181,7 @@ namespace gip.bso.manufacturing
 
         /// <summary>Confirms the marked demand rows (RequirementBased phase).</summary>
         [ACMethodInfo("WorkflowConfirmRequirements", "en{'Confirm requirements (wizard)'}de{'Bedarf bestätigen (Wizard)'}", 203)]
-        public void WorkflowConfirmRequirements()
+        public async void WorkflowConfirmRequirements()
         {
             if (!IsEnabledWorkflowStep())
                 return;
@@ -199,7 +199,7 @@ namespace gip.bso.manufacturing
                         Item = r.Requirements
                     }).ToList();
             MsgWithDetails msg = PlanningMRManager.ConfirmRequirements(DatabaseApp, CurrentPlanningMR, confirmed);
-            Messages.MsgAsync(msg);
+            await Messages.MsgAsync(msg);
             if (msg.IsSucceded())
                 ReloadWorkflowData();
         }
@@ -214,7 +214,7 @@ namespace gip.bso.manufacturing
         /// B2 deferred sub-orders, quantity merge) with ONE click (FulfillmentProduction phase).
         /// </summary>
         [ACMethodInfo("WorkflowConfirmProduction", "en{'Confirm production orders (wizard)'}de{'Fertigungsaufträge bestätigen (Wizard)'}", 204)]
-        public void WorkflowConfirmProduction()
+        public async void WorkflowConfirmProduction()
         {
             if (!IsEnabledWorkflowStep())
                 return;
@@ -234,7 +234,7 @@ namespace gip.bso.manufacturing
             }
 
             MsgWithDetails msg = PlanningMRManager.ConfirmProductionFulfillment(DatabaseApp, CurrentPlanningMR, ProdOrderManager);
-            Messages.MsgAsync(msg);
+            await Messages.MsgAsync(msg);
             if (msg.IsSucceded())
                 ReloadWorkflowData();
         }
@@ -246,13 +246,13 @@ namespace gip.bso.manufacturing
 
         /// <summary>Confirms purchase fulfillment — one InOrder for all purchasable materials (FulfillmentInOrder phase).</summary>
         [ACMethodInfo("WorkflowConfirmPurchase", "en{'Confirm purchase order (wizard)'}de{'Bestellung bestätigen (Wizard)'}", 205)]
-        public void WorkflowConfirmPurchase()
+        public async void WorkflowConfirmPurchase()
         {
             if (!IsEnabledWorkflowStep())
                 return;
 
             MsgWithDetails msg = PlanningMRManager.ConfirmPurchaseFulfillment(DatabaseApp, CurrentPlanningMR);
-            Messages.MsgAsync(msg);
+            await Messages.MsgAsync(msg);
             if (msg.IsSucceded())
                 ReloadWorkflowData();
         }
@@ -274,7 +274,7 @@ namespace gip.bso.manufacturing
                 return;
 
             MsgWithDetails msg = PlanningMRManager.ActivatePlanning(DatabaseApp, CurrentPlanningMR);
-            Messages.MsgAsync(msg);
+            await Messages.MsgAsync(msg);
             if (msg.IsSucceded())
                 ReloadWorkflowData();
         }
@@ -296,7 +296,7 @@ namespace gip.bso.manufacturing
                 return;
 
             MsgWithDetails msg = PlanningMRManager.DeletePlanningMRWithOrders(DatabaseApp, CurrentPlanningMR);
-            Messages.MsgAsync(msg);
+            await Messages.MsgAsync(msg);
             if (msg.IsSucceded())
             {
                 CurrentPlanningMR = null;

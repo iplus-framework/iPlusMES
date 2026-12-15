@@ -211,8 +211,7 @@ namespace gip.mes.facility
                 int openAny = openPositions.Count(p => p.MaterialNo == material.MaterialNo);
                 int openInPeriod = openPositions.Count(p =>
                     p.MaterialNo == material.MaterialNo
-                    && ((p.PosDeliveryDate != null && p.PosDeliveryDate >= periodFrom && p.PosDeliveryDate < periodTo)
-                        || (p.PosDeliveryDate == null && p.OrderDeliveryDate >= periodFrom && p.OrderDeliveryDate < periodTo)));
+                    && p.PosDeliveryDate >= periodFrom && p.PosDeliveryDate < periodTo);
 
                 result.Add(new PlanningMRItem<double>
                 {

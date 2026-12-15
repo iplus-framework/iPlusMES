@@ -471,7 +471,7 @@ namespace gip.bso.test
             {
                 MsgWithDetails warn = new MsgWithDetails();
                 warn.AddDetailMessage(new Msg() { MessageLevel = eMsgLevel.Warning, Message = "No materials checked in the grid." });
-                Messages.MsgAsync(warn);
+                await Messages.MsgAsync(warn);
                 return;
             }
             Global.MsgResult result = await Messages.QuestionAsync(this, "Question50120", Global.MsgResult.Yes, false,
@@ -479,7 +479,7 @@ namespace gip.bso.test
             if (result != Global.MsgResult.Yes)
                 return;
             MsgWithDetails msg = TestDataManager.SetMaterialProcedureBulk(DatabaseApp, materials, procedure);
-            Messages.MsgAsync(msg);
+            await Messages.MsgAsync(msg);
             if (msg.IsSucceded())
             {
                 _MaterialList = null;
@@ -519,7 +519,7 @@ namespace gip.bso.test
             List<Material> selectedMaterials = SelectedMaterialEntities();
             MsgWithDetails msg = TestDataManager.GenerateTestOutOrders(DatabaseApp, TestPeriodFrom, OrdersCount, MaxPosPerOrder, FlagMaterialsAsRB,
                 selectedMaterials.Count > 0 ? selectedMaterials : null);
-            Messages.MsgAsync(msg);
+            await Messages.MsgAsync(msg);
             if (msg.IsSucceded())
                 ResetSimOutOrderList();
         }
@@ -544,7 +544,7 @@ namespace gip.bso.test
             if (result != Global.MsgResult.Yes)
                 return;
             MsgWithDetails msg = TestDataManager.DeleteSimOutOrdersInPeriod(DatabaseApp, TestPeriodFrom, TestPeriodTo);
-            Messages.MsgAsync(msg);
+            await Messages.MsgAsync(msg);
             if (msg.IsSucceded())
                 ResetSimOutOrderList();
         }

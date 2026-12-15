@@ -126,13 +126,11 @@ namespace gip.mes.facility
             short[] openStateIndexes = { (short)MDOutOrderState.OutOrderStates.Created, (short)MDOutOrderState.OutOrderStates.InProcess };
 
             var materialIDs = dbApp.OutOrderPos
-                .Where(pos => pos.MaterialID != null
-                    && pos.MaterialPosTypeIndex == MaterialPosTypeOutwardRoot
+                .Where(pos => pos.MaterialPosTypeIndex == MaterialPosTypeOutwardRoot
                     && pos.OutOrder != null
                     && pos.OutOrder.MDOutOrderState != null
                     && openStateIndexes.Contains(pos.OutOrder.MDOutOrderState.MDOutOrderStateIndex)
-                    && ((pos.TargetDeliveryDate != null && pos.TargetDeliveryDate >= from && pos.TargetDeliveryDate < toExclusive)
-                        || (pos.TargetDeliveryDate == null && pos.OutOrder.TargetDeliveryDate >= from && pos.OutOrder.TargetDeliveryDate < toExclusive)))
+                    && pos.TargetDeliveryDate >= from && pos.TargetDeliveryDate < toExclusive)
                 .Select(pos => pos.MaterialID)
                 .Distinct()
                 .ToList();
