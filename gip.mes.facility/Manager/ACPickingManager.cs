@@ -1464,6 +1464,30 @@ namespace gip.mes.facility
 
             CheckResourcesAndRouting(dbApp, dbiPlus, picking, configStores, validationBehaviour, detailMessages, selectionRuleID, selectionRuleParams, checkOnStart);
 
+            // Check if the target facilities (e.g. silos) accept the picking materials
+            // (Config: FacilityManager.FacilityMaterialAcceptanceMode = CheckOnPicking/CheckAll)
+            // Target facility per position: facility reservations, or ToFacility if the position has no reservation
+            FacilityManager facManager = FacilityManager.GetServiceInstance(this) as FacilityManager;
+            if (facManager != null)
+            {
+                FacilityMaterialAcceptanceModeEnum acceptanceMode = facManager.FacilityMaterialAcceptanceMode;
+                if (acceptanceMode == FacilityMaterialAcceptanceModeEnum.CheckOnPicking || acceptanceMode == FacilityMaterialAcceptanceModeEnum.CheckAll)
+                {
+                    foreach (PickingPos pickingPos in picking.PickingPos_Picking)
+                    {
+                        if (pickingPos.Material == null)
+                            continue;
+                        List<Facility> targetFacilities = new List<Facility>();
+                        if (pickingPos.FacilityReservation_PickingPos != null)
+                            targetFacilities.AddRange(pickingPos.FacilityReservation_PickingPos.Where(c => c.FacilityID.HasValue).Select(c => c.Facility));
+                        if (!targetFacilities.Any() && pickingPos.ToFacilityID.HasValue)
+                            targetFacilities.Add(pickingPos.ToFacility);
+                        if (targetFacilities.Any())
+                            detailMessages.AddDetailMessage(facManager.ValidateFacilityMaterialAcceptance(dbApp, targetFacilities, new Material[] { pickingPos.Material }, nameof(ValidateStart)));
+                    }
+                }
+            }
+
             if (ValidateReservationsByTransportStart)
             {
                 FacilityReservation[] reservations = picking.PickingPos_Picking.SelectMany(c => c.FacilityReservation_PickingPos).ToArray();

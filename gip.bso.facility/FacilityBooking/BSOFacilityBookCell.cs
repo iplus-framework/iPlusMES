@@ -582,6 +582,10 @@ namespace gip.bso.facility
                 }
 
                 OnPropertyChanged(nameof(ContractualPartnerList));
+                _FacilityMaterialList = null;
+                _MaterialList = null;
+                OnPropertyChanged(nameof(FacilityMaterialList));
+                OnPropertyChanged(nameof(MaterialList));
                 ClearBookingData();
                 OnPropertyChanged();
             }
@@ -633,6 +637,8 @@ namespace gip.bso.facility
             {
                 OnPropertyChanged(nameof(StorageUnitTestList));
                 OnPropertyChanged(nameof(ContractualPartnerList));
+                _MaterialList = null;
+                OnPropertyChanged(nameof(MaterialList));
                 if (CurrentFacility != null)
                     CurrentFacility.OnEntityPropertyChanged(nameof(Material));
             }
@@ -775,6 +781,186 @@ namespace gip.bso.facility
                     return null;
                 return CurrentFacility.Material.FacilityLot_Material.AsEnumerable();
             }
+        }
+        #endregion
+
+        #region BSO->ACProperty->FacilityMaterial
+        private FacilityMaterial _SelectedFacilityMaterial;
+        /// <summary>
+        /// Gets or sets the selected facility material.
+        /// </summary>
+        /// <value>The selected facility material</value>
+        [ACPropertySelected(721, "FacilityMaterial", "en{'Assigned Material'}de{'Zugewiesenes Material'}")]
+        public FacilityMaterial SelectedFacilityMaterial
+        {
+            get
+            {
+                return _SelectedFacilityMaterial;
+            }
+            set
+            {
+                if (_SelectedFacilityMaterial != value)
+                {
+                    _SelectedFacilityMaterial = value;
+                    OnPropertyChanged(nameof(SelectedFacilityMaterial));
+                }
+            }
+        }
+
+        private List<FacilityMaterial> _FacilityMaterialList;
+        /// <summary>
+        /// Gets the materials assigned to the current facility (FacilityMaterial).
+        /// </summary>
+        /// <value>The facility material list</value>
+        [ACPropertyList(722, "FacilityMaterial")]
+        public List<FacilityMaterial> FacilityMaterialList
+        {
+            get
+            {
+                if (_FacilityMaterialList == null)
+                    _FacilityMaterialList = LoadFacilityMaterialList();
+                return _FacilityMaterialList;
+            }
+            set
+            {
+                _FacilityMaterialList = value;
+                OnPropertyChanged(nameof(FacilityMaterialList));
+            }
+        }
+
+        private List<FacilityMaterial> LoadFacilityMaterialList()
+        {
+            if (CurrentFacility == null)
+                return new List<FacilityMaterial>();
+            return CurrentFacility
+                .FacilityMaterial_Facility
+                .OrderBy(c => c.Material != null ? c.Material.MaterialNo : "")
+                .ToList();
+        }
+
+        private Material _SelectedMaterial;
+        /// <summary>
+        /// Gets or sets the material that shall be assigned to the current facility.
+        /// </summary>
+        /// <value>The material to assign</value>
+        [ACPropertySelected(723, Material.ClassName, "en{'Material to assign'}de{'Zuzuweisendes Material'}")]
+        public Material SelectedMaterial
+        {
+            get
+            {
+                return _SelectedMaterial;
+            }
+            set
+            {
+                if (_SelectedMaterial != value)
+                {
+                    _SelectedMaterial = value;
+                    OnPropertyChanged(nameof(SelectedMaterial));
+                }
+            }
+        }
+
+        private List<Material> _MaterialList;
+        /// <summary>
+        /// Gets the materials that may be assigned to the current facility.
+        /// A material can only be assigned if it has a production material and this
+        /// production material is assigned to the current facility (as the facility's
+        /// own material or via an existing FacilityMaterial entry).
+        /// </summary>
+        /// <value>The assignable material list</value>
+        [ACPropertyList(724, Material.ClassName)]
+        public List<Material> MaterialList
+        {
+            get
+            {
+                if (_MaterialList == null)
+                    _MaterialList = LoadMaterialList();
+                return _MaterialList;
+            }
+            set
+            {
+                _MaterialList = value;
+                OnPropertyChanged(nameof(MaterialList));
+            }
+        }
+
+        private List<Material> LoadMaterialList()
+        {
+            if (CurrentFacility == null)
+                return new List<Material>();
+            Guid facilityID = CurrentFacility.FacilityID;
+            HashSet<Guid> assignedMaterialIDs = new HashSet<Guid>(
+                DatabaseApp.FacilityMaterial
+                    .Where(c => c.FacilityID == facilityID)
+                    .Select(c => c.MaterialID));
+            Guid? facilityMaterialID = CurrentFacility.MaterialID;
+            return DatabaseApp
+                .Material
+                .Where(c => c.ProductionMaterialID != null)
+                .ToList()
+                .Where(c => !assignedMaterialIDs.Contains(c.MaterialID))
+                .Where(c => c.ProductionMaterialID.HasValue
+                            && (
+                                c.ProductionMaterialID.Value == facilityMaterialID
+                                || assignedMaterialIDs.Contains(c.ProductionMaterialID.Value)
+                            ))
+                .OrderBy(c => c.MaterialNo)
+                .ToList();
+        }
+
+        /// <summary>
+        /// Assigns the selected material to the current facility (creates a FacilityMaterial entry).
+        /// </summary>
+        [ACMethodCommand("", "en{'Assign Material'}de{'Material zuweisen'}", 725)]
+        public void AddFacilityMaterial()
+        {
+            if (!IsEnabledAddFacilityMaterial())
+                return;
+
+            FacilityMaterial facilityMaterial = FacilityMaterial.NewACObject(DatabaseApp, null);
+            facilityMaterial.Facility = CurrentFacility;
+            facilityMaterial.Material = SelectedMaterial;
+            CurrentFacility.FacilityMaterial_Facility.Add(facilityMaterial);
+
+            SelectedFacilityMaterial = facilityMaterial;
+            RefreshFacilityMaterialLists();
+        }
+
+        public bool IsEnabledAddFacilityMaterial()
+        {
+            if (CurrentFacility == null || SelectedMaterial == null)
+                return false;
+            return !CurrentFacility.FacilityMaterial_Facility.Any(c => c.MaterialID == SelectedMaterial.MaterialID);
+        }
+
+        /// <summary>
+        /// Removes the material assignment of the selected FacilityMaterial entry.
+        /// </summary>
+        [ACMethodCommand("", "en{'Remove Material'}de{'Material entfernen'}", 726)]
+        public void DeleteFacilityMaterial()
+        {
+            if (!IsEnabledDeleteFacilityMaterial())
+                return;
+
+            FacilityMaterial facilityMaterial = SelectedFacilityMaterial;
+            CurrentFacility.FacilityMaterial_Facility.Remove(facilityMaterial);
+            facilityMaterial.DeleteACObject(DatabaseApp, false);
+            SelectedFacilityMaterial = null;
+            RefreshFacilityMaterialLists();
+        }
+
+        public bool IsEnabledDeleteFacilityMaterial()
+        {
+            return CurrentFacility != null && SelectedFacilityMaterial != null;
+        }
+
+        private void RefreshFacilityMaterialLists()
+        {
+            _MaterialList = null;
+            OnPropertyChanged(nameof(MaterialList));
+            FacilityMaterialList = LoadFacilityMaterialList();
+            OnPropertyChanged(nameof(IsEnabledAddFacilityMaterial));
+            OnPropertyChanged(nameof(IsEnabledDeleteFacilityMaterial));
         }
         #endregion
 
@@ -2687,6 +2873,9 @@ namespace gip.bso.facility
             result = null;
             switch (acMethodName)
             {
+                case nameof(AddFacilityMaterial):
+                    AddFacilityMaterial();
+                    return true;
                 case nameof(AvailableFacility):
                     AvailableFacility();
                     return true;
@@ -2695,6 +2884,9 @@ namespace gip.bso.facility
                     return true;
                 case nameof(CompleteFacilityRelocation):
                     CompleteFacilityRelocation();
+                    return true;
+                case nameof(DeleteFacilityMaterial):
+                    DeleteFacilityMaterial();
                     return true;
                 case nameof(DialogCancel):
                     DialogCancel();
@@ -2720,6 +2912,9 @@ namespace gip.bso.facility
                 case nameof(InwardFacilityMovement):
                     InwardFacilityMovement();
                     return true;
+                case nameof(IsEnabledAddFacilityMaterial):
+                    result = IsEnabledAddFacilityMaterial();
+                    return true;
                 case nameof(IsEnabledAvailableFacility):
                     result = IsEnabledAvailableFacility();
                     return true;
@@ -2728,6 +2923,9 @@ namespace gip.bso.facility
                     return true;
                 case nameof(IsEnabledCompleteFacilityRelocation):
                     result = IsEnabledCompleteFacilityRelocation();
+                    return true;
+                case nameof(IsEnabledDeleteFacilityMaterial):
+                    result = IsEnabledDeleteFacilityMaterial();
                     return true;
                 case nameof(IsEnabledDlgSelectChargeCancel):
                     result = IsEnabledDlgSelectChargeCancel();
@@ -2871,7 +3069,15 @@ namespace gip.bso.facility
                 case nameof(ClearBookingData):
                 case nameof(IsEnabledClearBookingData):
                     return new[] { "CurrentFacility", "SelectedFacilityCharge" };
-                
+
+                // FacilityMaterial assignment
+                case nameof(AddFacilityMaterial):
+                case nameof(IsEnabledAddFacilityMaterial):
+                    return new[] { "CurrentFacility", "SelectedMaterial" };
+                case nameof(DeleteFacilityMaterial):
+                case nameof(IsEnabledDeleteFacilityMaterial):
+                    return new[] { "CurrentFacility", "SelectedFacilityMaterial" };
+
                 // Booking operations
                 case nameof(InwardFacilityMovement):
                 case nameof(IsEnabledInwardFacilityMovement):

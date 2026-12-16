@@ -16,6 +16,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)Model\Const\FacilityConst.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Model\Enums\FacilityChargeUsageValidationEnum.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Model\Enums\FacilityChargeExpirationValidationEnum.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Model\Enums\FacilityMaterialAcceptanceModeEnum.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Model\Enums\ZeroToleranceCheckModeEnum.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Model\SumHelper\FacilityChargeSumFacilityHelper.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Model\SumHelper\FacilityChargeSumLocationHelper.cs" />
