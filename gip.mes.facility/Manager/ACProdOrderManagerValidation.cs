@@ -202,6 +202,32 @@ namespace gip.mes.facility
                 }
             }
 
+            // Check if the planned target facilities (e.g. silos) accept the material
+            // that is produced into them (BookingMaterial of the batch's intermediate position)
+            // (Config: FacilityManager.FacilityMaterialAcceptanceMode = CheckOnProduction/CheckAll)
+            FacilityManager facManager = FacilityManager.GetServiceInstance(this) as FacilityManager;
+            if (facManager != null)
+            {
+                FacilityMaterialAcceptanceModeEnum acceptanceMode = facManager.FacilityMaterialAcceptanceMode;
+                if (acceptanceMode == FacilityMaterialAcceptanceModeEnum.CheckOnProduction || acceptanceMode == FacilityMaterialAcceptanceModeEnum.CheckAll)
+                {
+                    foreach (ProdOrderBatchPlan batchPlan in poList.ProdOrderBatchPlan_ProdOrderPartslist)
+                    {
+                        Material bookingMaterial = batchPlan.ProdOrderPartslistPos != null ? batchPlan.ProdOrderPartslistPos.BookingMaterial : null;
+                        if (bookingMaterial == null)
+                            continue;
+                        Facility[] targetFacilities = (batchPlan.FacilityReservation_ProdOrderBatchPlan ?? Enumerable.Empty<FacilityReservation>())
+                            .Where(c => c.FacilityID.HasValue)
+                            .Select(c => c.Facility)
+                            .Where(c => c != null)
+                            .Distinct()
+                            .ToArray();
+                        if (targetFacilities.Any())
+                            detailMessages.AddDetailMessage(facManager.ValidateFacilityMaterialAcceptance(dbApp, targetFacilities, new Material[] { bookingMaterial }, nameof(ValidateStart)));
+                    }
+                }
+            }
+
             if (matReqManager != null && IsActiveMatReqCheck)
                 CheckMaterialReq(dbApp, poList, matReqManager, ref detailMessages);
 
