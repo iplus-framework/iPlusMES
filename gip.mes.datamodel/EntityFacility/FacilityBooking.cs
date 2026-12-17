@@ -159,6 +159,7 @@ namespace gip.mes.datamodel
             this.InwardTargetQuantityAmb = from.InwardTargetQuantityAmb;
             this.OutwardQuantityAmb = from.OutwardQuantityAmb;
             this.OutwardTargetQuantityAmb = from.OutwardTargetQuantityAmb;
+            this.KeyOfExtSys = from.KeyOfExtSys;
         }
 
         #endregion
