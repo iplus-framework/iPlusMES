@@ -43532,6 +43532,30 @@ namespace gip.mes.datamodel
         partial void OnFacilityInventoryPosIDChanging(Nullable<global::System.Guid> value);
         partial void OnFacilityInventoryPosIDChanged();
 
+        /// <summary>
+        /// No Metadata Documentation available.
+        /// </summary>
+        [EdmScalarPropertyAttribute(EntityKeyProperty=false, IsNullable=true)]
+        [DataMemberAttribute()]
+        public  global::System.String KeyOfExtSys
+        {
+            get
+            {
+                return _KeyOfExtSys;
+            }
+            set
+            {
+                OnKeyOfExtSysChanging(value);
+                ReportPropertyChanging("KeyOfExtSys");
+                _KeyOfExtSys = StructuralObject.SetValidValue(value, true);
+                ReportPropertyChanged("KeyOfExtSys");
+                OnKeyOfExtSysChanged();
+            }
+        }
+        private global::System.String _KeyOfExtSys;
+        partial void OnKeyOfExtSysChanging(global::System.String value);
+        partial void OnKeyOfExtSysChanged();
+
         #endregion
 
         #region Navigation Properties
