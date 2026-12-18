@@ -1,5 +1,5 @@
 <Project>
-  <Import Project="..\iPlus\Directory.Packages.props" />
+  <Import Project="../iPlus/Directory.Packages.props" />
   <ItemGroup>
     <PackageVersion Include="Microsoft.PowerShell.SDK" Version="7.5.2" />
     <!-- iPlus.Microsoft.Data.SqlClient 7.1.1-iplus.3 P/Invokes Microsoft.Data.SqlClient.SNI.dll

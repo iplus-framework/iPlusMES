@@ -32,7 +32,9 @@ namespace gip.bso.sales
     /// and the delivery address (CurrentDeliveryCompanyAddress) from the address lists of the customer.
     /// The Delete() method asks for confirmation (Question50061), deletes all invoice positions and the invoice.
     /// The StornoInvoice() method creates a cancellation (credit note, type 381) for the current invoice and optionally
-    /// (Question50123) a corrected reissue invoice (type 384) referencing the original invoice.
+    /// (Question50123) a corrected reissue invoice (type 384) referencing the original invoice. The storno documents
+    /// are created by the overridable CreateStornoInvoices method, so derived business objects can implement a
+    /// different cancellation model (e.g. a single negative invoice or a country-specific document type).
     /// The invoice positions are managed with the InvoicePosList property. The NewInvoicePos() method creates a new
     /// position and selects it in CurrentInvoicePos / SelectedInvoicePos. Assign the material, enter the quantity in
     /// TargetQuantityUOM (the unit can be changed via CurrentMDUnit, which converts the quantity) and the price in
@@ -84,7 +86,9 @@ namespace gip.bso.sales
                                 and the delivery address (CurrentDeliveryCompanyAddress) from the address lists of the customer.
                                 The Delete() method asks for confirmation (Question50061), deletes all invoice positions and the invoice.
                                 The StornoInvoice() method creates a cancellation (credit note, type 381) for the current invoice and optionally
-                                (Question50123) a corrected reissue invoice (type 384) referencing the original invoice.
+                                (Question50123) a corrected reissue invoice (type 384) referencing the original invoice. The storno documents
+                                are created by the overridable CreateStornoInvoices method, so derived business objects can implement a
+                                different cancellation model (e.g. a single negative invoice or a country-specific document type).
                                 The invoice positions are managed with the InvoicePosList property. The NewInvoicePos() method creates a new
                                 position and selects it in CurrentInvoicePos / SelectedInvoicePos. Assign the material, enter the quantity in
                                 TargetQuantityUOM (the unit can be changed via CurrentMDUnit, which converts the quantity) and the price in
@@ -694,6 +698,24 @@ namespace gip.bso.sales
             {
                 CurrentInvoice.OnPricePropertyChanged();
             }
+        }
+
+        /// <summary>
+        /// Recalculates the header totals (PriceNet, PriceGross) and the tax overview of the current
+        /// invoice from its current positions. Must be called whenever positions are added or removed
+        /// directly (without a position property-change notification), so that the persisted header
+        /// totals always match the sum of the positions.
+        /// </summary>
+        protected void RecalculateInvoiceTotals()
+        {
+            if (CurrentInvoice == null || OutDeliveryNoteManager == null)
+                return;
+
+            OnPricePropertyChanged();
+            OutDeliveryNoteManager.CalculateTaxOverview(this, CurrentInvoice,
+                CurrentInvoice.InvoicePos_Invoice.Where(c => c.EntityState != EntityState.Deleted)
+                    .Select(c => (IOutOrderPos)c).ToList());
+            OnPropertyChanged(nameof(TaxOverviewList));
         }
 
         [ACPropertyList(203, InvoicePos.ClassName, Description = "All positions of the current invoice ordered by sequence.")]
@@ -1618,6 +1640,9 @@ namespace gip.bso.sales
         [ACMethodCommand(Invoice.ClassName, "en{'Save'}de{'Speichern'}", (short)MISort.Save, false, Global.ACKinds.MSMethodPrePost, Description = "Saves the current invoice with all positions to the database.")]
         public async Task Save()
         {
+            // Recalculate the header totals from the positions before saving, so that the
+            // persisted totals can never differ from the sum of the invoice positions.
+            RecalculateInvoiceTotals();
             await OnSave();
         }
 
@@ -1733,6 +1758,8 @@ namespace gip.bso.sales
         /// Creates a storno (credit note) for the current invoice and optionally a corrected reissue.
         /// Step 1: Issue a credit note that reverses the original incorrect invoice.
         /// Step 2 (optional): Issue a new corrected invoice referencing the original incorrect invoice.
+        /// The documents themselves are created by <see cref="CreateStornoInvoices"/>, which derived
+        /// business objects can override to implement a different cancellation model.
         /// </summary>
         [ACMethodCommand(Invoice.ClassName, "en{'Storno'}de{'Stornieren'}", 1071, true, Global.ACKinds.MSMethodPrePost, Description = "Creates a credit note (type 381) reversing the current invoice and optionally (Question50123) a corrected reissue invoice (type 384) referencing the original.")]
         public async void StornoInvoice()
@@ -1753,15 +1780,9 @@ namespace gip.bso.sales
             try
             {
                 Invoice originalInvoice = CurrentInvoice;
-                // InvoiceType.CreditNote = 381 (UN/EDIFACT 381)
-                Invoice stornoInvoice = OutDeliveryNoteManager.CopyInvoiceForStorno(DatabaseApp, originalInvoice, 381, originalInvoice);
-
-                Invoice correctedInvoice = null;
-                if (createCorrectedInvoice)
-                {
-                    // InvoiceType.Correction = 384 (UN/EDIFACT 384)
-                    correctedInvoice = OutDeliveryNoteManager.CopyInvoiceForStorno(DatabaseApp, originalInvoice, 384, originalInvoice);
-                }
+                Invoice stornoInvoice;
+                Invoice correctedInvoice;
+                CreateStornoInvoices(originalInvoice, createCorrectedInvoice, out stornoInvoice, out correctedInvoice);
 
                 // Refresh the navigation list
                 if (AccessPrimary != null)
@@ -1782,6 +1803,31 @@ namespace gip.bso.sales
             }
 
             PostExecute("StornoInvoice");
+        }
+
+        /// <summary>
+        /// Creates the storno documents for the given original invoice.
+        /// The default implementation creates a credit note (type 381) that reverses the original invoice
+        /// and, when requested, a corrected reissue invoice (type 384) referencing the original invoice.
+        /// Derived business objects can override this method to implement a different cancellation model
+        /// (e.g. a single negative invoice or a country-specific document type) without changing this
+        /// neutral business object.
+        /// </summary>
+        /// <param name="originalInvoice">The invoice to be cancelled</param>
+        /// <param name="createCorrectedInvoice">True when the user confirmed that an additional corrected reissue should be created</param>
+        /// <param name="stornoInvoice">The created storno/credit note invoice that reverses the original invoice</param>
+        /// <param name="correctedInvoice">The created corrected reissue invoice or null when none was requested</param>
+        protected virtual void CreateStornoInvoices(Invoice originalInvoice, bool createCorrectedInvoice, out Invoice stornoInvoice, out Invoice correctedInvoice)
+        {
+            // InvoiceType.CreditNote = 381 (UN/EDIFACT 381)
+            stornoInvoice = OutDeliveryNoteManager.CopyInvoiceForStorno(DatabaseApp, originalInvoice, 381, originalInvoice);
+
+            correctedInvoice = null;
+            if (createCorrectedInvoice)
+            {
+                // InvoiceType.Correction = 384 (UN/EDIFACT 384)
+                correctedInvoice = OutDeliveryNoteManager.CopyInvoiceForStorno(DatabaseApp, originalInvoice, 384, originalInvoice);
+            }
         }
 
         /// <summary>
@@ -1910,6 +1956,9 @@ namespace gip.bso.sales
                 SelectedInvoicePos = CurrentInvoice.InvoicePos_Invoice.FirstOrDefault();
                 CurrentInvoicePos = SelectedInvoicePos;
             }
+            // The removed position cannot notify a property change any more, so recalculate the
+            // invoice header totals explicitly (same pattern as BSOOutOrder.DeleteOutOrderPos).
+            RecalculateInvoiceTotals();
             PostExecute("DeleteInvoicePos");
         }
 
@@ -1976,6 +2025,9 @@ namespace gip.bso.sales
             OnPropertyChanged("InvoicePosList");
             RefreshOpenContractPosList();
             PartialQuantity = null;
+            // The created position is not the CurrentInvoicePos while its properties were set,
+            // so no property-change recalculation happened yet.
+            RecalculateInvoiceTotals();
         }
 
         public bool IsEnabledAssignContractPos()

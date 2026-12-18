@@ -975,11 +975,21 @@ namespace gip.mes.facility
         /// </summary>
         /// <param name="databaseApp">The database context</param>
         /// <param name="sourceInvoice">The original incorrect invoice to copy</param>
-        /// <param name="eInvoiceType">The e-invoice type to set (e.g. CreditNote for storno, Correction for corrected reissue)</param>
+        /// <param name="eInvoiceType">The e-invoice type to set (e.g. credit note for storno, corrected invoice for a corrected reissue)</param>
         /// <param name="referenceInvoice">The original incorrect invoice to reference (usually the same as sourceInvoice)</param>
+        /// <param name="negateAmounts">
+        /// If true the copied invoice is created as a negative document: the quantities
+        /// (TargetQuantityUOM, TargetQuantity) and the invoice totals (PriceNet, PriceGross) are negated.
+        /// The unit prices on the positions (PriceNet, PriceGross) stay positive, so the negative quantity
+        /// reverses the line (TotalPrice = TargetQuantity * PriceNet becomes negative).
+        /// </param>
+        /// <param name="eInvoiceBusinessProcessType">
+        /// Optional e-invoice business process type to set on the new invoice.
+        /// When null or empty the field is left unchanged.
+        /// </param>
         /// <returns>The newly created invoice</returns>
         [ACMethodInfo("", "en{'CopyInvoiceForStorno'}de{'Rechnung für Storno kopieren'}", 9999, true, Global.ACKinds.MSMethodPrePost)]
-        public Invoice CopyInvoiceForStorno(DatabaseApp databaseApp, Invoice sourceInvoice, int? eInvoiceType, Invoice referenceInvoice)
+        public Invoice CopyInvoiceForStorno(DatabaseApp databaseApp, Invoice sourceInvoice, int? eInvoiceType, Invoice referenceInvoice, bool negateAmounts = false, string eInvoiceBusinessProcessType = null)
         {
             Invoice newInvoice = null;
             try
@@ -1009,11 +1019,16 @@ namespace gip.mes.facility
                 newInvoice.MDTermOfPayment = sourceInvoice.MDTermOfPayment;
                 newInvoice.XMLDesignStart = sourceInvoice.XMLDesignStart;
                 newInvoice.XMLDesignEnd = sourceInvoice.XMLDesignEnd;
-                newInvoice.PriceNet = sourceInvoice.PriceNet;
-                newInvoice.PriceGross = sourceInvoice.PriceGross;
+                // Negative document: the invoice totals are negated (the positions are negated as well)
+                newInvoice.PriceNet = negateAmounts ? -sourceInvoice.PriceNet : sourceInvoice.PriceNet;
+                newInvoice.PriceGross = negateAmounts ? -sourceInvoice.PriceGross : sourceInvoice.PriceGross;
 
-                // Set the e-invoice type (e.g. CreditNote for storno, Correction for corrected reissue)
+                // Set the e-invoice type (e.g. credit note for storno, corrected invoice for a corrected reissue)
                 newInvoice.EInvoiceType = eInvoiceType;
+
+                // Optional e-invoice business process type
+                if (!string.IsNullOrEmpty(eInvoiceBusinessProcessType))
+                    newInvoice.EInvoiceBusinessProcessType = eInvoiceBusinessProcessType;
 
                 // Reference the original incorrect invoice for the audit trail
                 newInvoice.Invoice1_ReferenceInvoice = referenceInvoice;
@@ -1029,8 +1044,10 @@ namespace gip.mes.facility
                     newPos.Sequence = nr;
                     newPos.Material = sourcePos.Material;
                     newPos.MDUnit = sourcePos.MDUnit;
-                    newPos.TargetQuantityUOM = sourcePos.TargetQuantityUOM;
-                    newPos.TargetQuantity = sourcePos.TargetQuantity;
+                    // Negative document: negate the quantity, the unit prices stay positive
+                    // (TotalPrice = TargetQuantity * PriceNet becomes negative)
+                    newPos.TargetQuantityUOM = negateAmounts ? -sourcePos.TargetQuantityUOM : sourcePos.TargetQuantityUOM;
+                    newPos.TargetQuantity = negateAmounts ? -sourcePos.TargetQuantity : sourcePos.TargetQuantity;
                     newPos.PriceNet = sourcePos.PriceNet;
                     newPos.PriceGross = sourcePos.PriceGross;
                     newPos.SalesTax = sourcePos.SalesTax;
