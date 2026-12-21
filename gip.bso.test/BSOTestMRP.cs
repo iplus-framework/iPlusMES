@@ -512,7 +512,7 @@ namespace gip.bso.test
         /// material grid, only those materials are used; otherwise the RB pool applies.
         /// </summary>
         [ACMethodCommand(nameof(SimOutOrderList), "en{'Generate [MRP-SIM] orders'}de{'[MRP-SIM] Aufträge generieren'}", 320)]
-        public void GenerateSimOutOrders()
+        public Task void GenerateSimOutOrders()
         {
             if (!IsEnabledGenerateSimOutOrders())
                 return;
