@@ -613,6 +613,25 @@ namespace gip.mes.datamodel
                     break;
             }
             base.OnPropertyChanged(propertyName);
+
+            if (propertyName == nameof(Facility.Material))
+            {
+                if (Material == null && FacilityMaterial_Facility != null && FacilityMaterial_Facility.Any())
+                {
+                    var facMateirals = FacilityMaterial_Facility.ToArray();
+
+                    var context = this.GetObjectContext<DatabaseApp>();
+                    if (context == null)
+                    {
+                        return;
+                    }
+
+                    foreach (FacilityMaterial fm in facMateirals)
+                    {
+                        fm.DeleteACObject(context, false);
+                    }
+                }
+            }
         }
 
         #region VBIplus-Context

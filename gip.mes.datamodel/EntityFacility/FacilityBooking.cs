@@ -62,6 +62,7 @@ namespace gip.mes.datamodel
     [ACPropertyEntity(49, PickingPos.ClassName, "en{'Picking line'}de{'Kommissionierposition'}", Const.ContextDatabase + "\\" + PickingPos.ClassName + Const.DBSetAsEnumerablePostfix, "", true)]
     [ACPropertyEntity(50, "MaterialProcessStateIndex", "en{'Material process state'}de{'Materialverarbeitungsstatus'}", typeof(GlobalApp.MaterialProcessState), Const.ContextDatabase + "\\MaterialProcessStateList", "", true)]
     [ACPropertyEntity(51, "PropertyACUrl", "en{'ACUrl'}de{'ACUrl'}", "", "", true)]
+    [ACPropertyEntity(52, ConstApp.KeyOfExtSys, ConstApp.EntityTranslateKeyOfExtSys, "", "", true)]
     [ACPropertyEntity(9999, "InwardHandlingUnit", "en{'Inward Handling Unit'}de{'Eingang Handlingunit'}", "", "", true)]
     [ACPropertyEntity(9999, "InwardXMLIdentification", "en{'Inward XMLIdentification'}de{'Eingang XMLIdentification'}")]
     [ACPropertyEntity(9999, "OutwardHandlingUnit", "en{'Outward Handling Unit'}de{'Ausgang Handlingunit'}", "", "", true)]
@@ -148,6 +149,7 @@ namespace gip.mes.datamodel
             this.ProdOrderPartslistPosRelationID = from.ProdOrderPartslistPosRelationID;
             this.PickingPosID = from.PickingPosID;
             this.PropertyACUrl = from.PropertyACUrl;
+            this.KeyOfExtSys = from.KeyOfExtSys;
             this.StorageDate = from.StorageDate;
             this.StorageLife = from.StorageLife;
             this.ProductionDate = from.ProductionDate;
@@ -164,6 +166,7 @@ namespace gip.mes.datamodel
             this.InwardTargetQuantityAmb = from.InwardTargetQuantityAmb;
             this.OutwardQuantityAmb = from.OutwardQuantityAmb;
             this.OutwardTargetQuantityAmb = from.OutwardTargetQuantityAmb;
+            this.KeyOfExtSys = from.KeyOfExtSys;
         }
 
         #endregion

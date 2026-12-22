@@ -419,6 +419,13 @@ public partial class FacilityBooking : VBEntityObject
         set { SetProperty<DateTime>(ref _InsertDate, value); }
     }
 
+    string _KeyOfExtSys;
+    public string KeyOfExtSys 
+    {
+        get { return _KeyOfExtSys; }
+        set { SetProperty<string>(ref _KeyOfExtSys, value); }
+    }
+
     double _InwardQuantityAmb;
     public double InwardQuantityAmb 
     {

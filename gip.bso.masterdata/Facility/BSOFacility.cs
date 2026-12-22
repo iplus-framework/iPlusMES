@@ -48,7 +48,6 @@ namespace gip.bso.masterdata
         ")]
     public class BSOFacility : BSOFacilityExplorer
     {
-
         #region consts
         public const string ClassName = "BSOFacility";
         public const string ParameterName_ParentFacilityID = "ParentFacilityID";

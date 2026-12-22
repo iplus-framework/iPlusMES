@@ -23,7 +23,7 @@ namespace gip.mes.datamodel
                 baseEntityType,
                 changeTrackingStrategy: ChangeTrackingStrategy.ChangedNotifications,
                 indexerPropertyInfo: RuntimeEntityType.FindIndexerProperty(typeof(FacilityBooking)),
-                propertyCount: 66,
+                propertyCount: 67,
                 navigationCount: 33,
                 servicePropertyCount: 1,
                 foreignKeyCount: 31,
@@ -172,6 +172,17 @@ namespace gip.mes.datamodel
                 maxLength: 20,
                 unicode: false);
             insertName.AddAnnotation("SqlServer:ValueGenerationStrategy", SqlServerValueGenerationStrategy.None);
+
+            var keyOfExtSys = runtimeEntityType.AddProperty(
+                "KeyOfExtSys",
+                typeof(string),
+                propertyInfo: typeof(FacilityBooking).GetProperty("KeyOfExtSys", BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly),
+                fieldInfo: typeof(FacilityBooking).GetField("_KeyOfExtSys", BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly),
+                propertyAccessMode: PropertyAccessMode.PreferFieldDuringConstruction,
+                nullable: true,
+                maxLength: 40,
+                unicode: false);
+            keyOfExtSys.AddAnnotation("SqlServer:ValueGenerationStrategy", SqlServerValueGenerationStrategy.None);
 
             var inwardCompanyMaterialID = runtimeEntityType.AddProperty(
                 "InwardCompanyMaterialID",

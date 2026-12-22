@@ -43,6 +43,7 @@ namespace gip.mes.facility
             _FacilityChargeExpirationValidation = new ACPropertyConfigValue<FacilityChargeExpirationValidationEnum>(this, nameof(FacilityChargeExpirationValidation), FacilityChargeExpirationValidationEnum.None);
             _ZeroToleranceCheckMode = new ACPropertyConfigValue<ZeroToleranceCheckModeEnum>(this, nameof(ZeroToleranceCheckMode), ZeroToleranceCheckModeEnum.Direct);
             _ReservationZeroBookingTolerance = new ACPropertyConfigValue<double>(this, "ReservationZeroBookingTolerance", 0.0);
+            _FacilityMaterialAcceptanceMode = new ACPropertyConfigValue<FacilityMaterialAcceptanceModeEnum>(this, nameof(FacilityMaterialAcceptanceMode), FacilityMaterialAcceptanceModeEnum.Off);
             _StandardCalculatorClassName = new ACPropertyConfigValue<string>(this, "StandardCalculatorClassName", nameof(StandardCalculator));
             CreateModuleConstants();
         }
@@ -53,6 +54,7 @@ namespace gip.mes.facility
             _ = RootStoreForVehicles;
             _ = ReservationZeroBookingTolerance;
             _ = StandardCalculatorClassName;
+            _ = FacilityMaterialAcceptanceMode;
         }
 
         private ACPropertyConfigValue<int> _DayClosingDays;
@@ -499,6 +501,19 @@ namespace gip.mes.facility
             }
 
             return (acClassMethod, wfRunsBatches);
+        }
+
+        private ACPropertyConfigValue<FacilityMaterialAcceptanceModeEnum> _FacilityMaterialAcceptanceMode;
+        /// <summary>
+        /// Controls whether a facility (e.g. silo) accepts a given material based on its FacilityMaterial assignments.
+        /// Off: no check (all materials accepted); CheckOnPicking: check on picking;
+        /// CheckOnProduction: check on production; CheckAll: check on picking and production.
+        /// </summary>
+        [ACPropertyConfig("en{'Facility material acceptance mode'}de{'Werksbestandteil Materialannahmemodus'}", DefaultValue = FacilityMaterialAcceptanceModeEnum.Off)]
+        public FacilityMaterialAcceptanceModeEnum FacilityMaterialAcceptanceMode
+        {
+            get { return _FacilityMaterialAcceptanceMode.ValueT; }
+            set { _FacilityMaterialAcceptanceMode.ValueT = value; }
         }
 
         private ACPropertyConfigValue<double> _ReservationZeroBookingTolerance;

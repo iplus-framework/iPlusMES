@@ -278,7 +278,7 @@ namespace gip.mes.processapplication
             if (e.PropertyName == nameof(AllocatedByWay))
             {
                 PAEEMotorBase motor = Motor;
-                if (motor == null || motor.AllocatedByWay == null) 
+                if (motor == null || motor.AllocatedByWay == null || motor.AllocatedByWay.ValueT == null) 
                     return;
                 lock (_ChangingAllocationLock)
                 {
