@@ -37,7 +37,7 @@ namespace gip.bso.manufacturing
                 FacilityChargeNo = facilityCharge.FacilityChargeSortNo.ToString();
             }
             StockQuantityUOM = facilityCharge.StockQuantityUOM;
-            ExpirationDate = facilityCharge.ExpirationDate;
+            ExpirationDate = facilityCharge.FacilityLot?.ExpirationDate;
             FillingDate = facilityCharge.FillingDate;
             MDUnit = facilityCharge.MDUnit;
             FacilityNo = facilityCharge.Facility.FacilityNo;

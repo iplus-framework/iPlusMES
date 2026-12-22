@@ -1162,6 +1162,7 @@
           <Property Name="PickingPosID" Type="uniqueidentifier" />
           <Property Name="ProdOrderPartslistPosFacilityLotID" Type="uniqueidentifier" />
           <Property Name="FacilityInventoryPosID" Type="uniqueidentifier" />
+          <Property Name="KeyOfExtSys" Type="varchar" MaxLength="40" />
         </EntityType>
         <EntityType Name="FacilityBookingCharge">
           <Key>
@@ -21805,6 +21806,7 @@ warning 6002: The table/view 'DostofarmV4Test.dbo.VBTranslationView' does not ha
           <Property Name="PickingPosID" Type="Guid" />
           <Property Name="ProdOrderPartslistPosFacilityLotID" Type="Guid" />
           <Property Name="FacilityInventoryPosID" Type="Guid" />
+          <Property Name="KeyOfExtSys" Type="String" MaxLength="40" FixedLength="false" Unicode="false" />
           <NavigationProperty Name="VBiStackCalculatorACClass" Relationship="iPlusMESV4_Model.FK_FacilityBooking_StackCalculatorACClassID" FromRole="FacilityBooking" ToRole="ACClass" />
           <NavigationProperty Name="CPartnerCompany" Relationship="iPlusMESV4_Model.FK_FacilityBooking_CompanyID" FromRole="FacilityBooking" ToRole="Company" />
           <NavigationProperty Name="InwardCompanyMaterial" Relationship="iPlusMESV4_Model.FK_FacilityBooking_InwardCompanyMaterialID" FromRole="FacilityBooking" ToRole="CompanyMaterial" />
@@ -36629,6 +36631,7 @@ warning 6002: The table/view 'DostofarmV4Test.dbo.VBTranslationView' does not ha
           <EntitySetMapping Name="FacilityBooking">
             <EntityTypeMapping TypeName="iPlusMESV4_Model.FacilityBooking">
               <MappingFragment StoreEntitySet="FacilityBooking">
+                <ScalarProperty Name="KeyOfExtSys" ColumnName="KeyOfExtSys" />
                 <ScalarProperty Name="FacilityInventoryPosID" ColumnName="FacilityInventoryPosID" />
                 <ScalarProperty Name="ProdOrderPartslistPosFacilityLotID" ColumnName="ProdOrderPartslistPosFacilityLotID" />
                 <ScalarProperty Name="PickingPosID" ColumnName="PickingPosID" />
