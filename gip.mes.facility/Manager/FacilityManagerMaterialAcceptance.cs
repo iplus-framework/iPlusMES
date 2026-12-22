@@ -14,6 +14,14 @@ namespace gip.mes.facility
         /// A material is accepted if it is the facility's own material or if it is
         /// assigned to the facility via FacilityMaterial.
         /// </summary>
+        /// <summary>
+        /// Called when a discharging node assigns a material to an empty destination silo at start,
+        /// before the actual facility posting is created on completion.
+        /// </summary>
+        public virtual void OnDischargingFacilityMaterialAssigned(DatabaseApp dbApp, Facility sourceFacility, Facility destinationFacility)
+        {
+        }
+
         public virtual bool IsMaterialAcceptedOnFacility(DatabaseApp dbApp, Facility facility, Material material)
         {
             if (facility == null || material == null)
@@ -52,6 +60,9 @@ namespace gip.mes.facility
 
             foreach (Facility facility in facilityList)
             {
+                if (facility.MaterialID.HasValue == false)
+                    continue;
+
                 foreach (Material material in materialList)
                 {
                     bool accepted = facility.MaterialID == material.MaterialID

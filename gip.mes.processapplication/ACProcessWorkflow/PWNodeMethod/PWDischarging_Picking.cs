@@ -414,6 +414,7 @@ namespace gip.mes.processapplication
                 && destinationSilo.MDFacilityType.FacilityType == FacilityTypesEnum.StorageBinContainer)
             {
                 destinationSilo.Material = pickingPos.Material.Material1_ProductionMaterial != null ? pickingPos.Material.Material1_ProductionMaterial : pickingPos.Material;
+                OnDestinationFacilityMaterialAssigned(dbApp, pickingPos.FromFacility, destinationSilo);
                 dbApp.ACSaveChanges();
             }
 
@@ -923,6 +924,7 @@ namespace gip.mes.processapplication
                 && pickingPos.ToFacility.MDFacilityType.FacilityType == FacilityTypesEnum.StorageBinContainer)
             {
                 pickingPos.ToFacility.Material = pickingPos.Material.Material1_ProductionMaterial != null ? pickingPos.Material.Material1_ProductionMaterial : pickingPos.Material;
+                OnDestinationFacilityMaterialAssigned(dbApp, pickingPos.FromFacility, pickingPos.ToFacility);
                 dbApp.ACSaveChanges();
             }
 
@@ -1106,7 +1108,10 @@ namespace gip.mes.processapplication
                         && pickingPos.ToFacility.Material == null
                         && pickingPos.ToFacility.MDFacilityType != null
                         && pickingPos.ToFacility.MDFacilityType.FacilityType == FacilityTypesEnum.StorageBinContainer)
+                    {
                         pickingPos.ToFacility.Material = pickingPos.Material.Material1_ProductionMaterial != null ? pickingPos.Material.Material1_ProductionMaterial : pickingPos.Material;
+                        OnDestinationFacilityMaterialAssigned(dbApp, pickingPos.FromFacility, pickingPos.ToFacility);
+                    }
                     MsgWithDetails msg2 = dbApp.ACSaveChanges();
                     if (msg2 != null)
                     {

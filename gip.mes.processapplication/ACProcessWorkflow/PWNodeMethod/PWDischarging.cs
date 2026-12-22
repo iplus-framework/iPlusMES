@@ -195,6 +195,15 @@ namespace gip.mes.processapplication
             }
         }
 
+        /// <summary>
+        /// Called when the discharging node assigns a material to an empty destination silo at start,
+        /// because the actual facility posting is created only when discharging completes.
+        /// </summary>
+        protected virtual void OnDestinationFacilityMaterialAssigned(DatabaseApp dbApp, Facility sourceFacility, Facility destinationFacility)
+        {
+            ACFacilityManager?.OnDischargingFacilityMaterialAssigned(dbApp, sourceFacility, destinationFacility);
+        }
+
 
         public PAFDischarging CurrentExecutingFunction
         {
