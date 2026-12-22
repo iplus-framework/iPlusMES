@@ -3030,11 +3030,11 @@ public partial class iPlusMESV5Context : DbContext
                 .IsRequired()
                 .HasMaxLength(20)
                 .IsUnicode(false);
+            entity.Property(e => e.InwardHandlingUnit).HasColumnType("text");
+            entity.Property(e => e.InwardXMLIdentification).HasColumnType("text");
             entity.Property(e => e.KeyOfExtSys)
                 .HasMaxLength(40)
                 .IsUnicode(false);
-            entity.Property(e => e.InwardHandlingUnit).HasColumnType("text");
-            entity.Property(e => e.InwardXMLIdentification).HasColumnType("text");
             entity.Property(e => e.OutwardHandlingUnit).HasColumnType("text");
             entity.Property(e => e.OutwardXMLIdentification).HasColumnType("text");
             entity.Property(e => e.ProductionDate).HasColumnType("datetime");

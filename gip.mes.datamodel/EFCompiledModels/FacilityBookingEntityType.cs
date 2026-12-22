@@ -173,17 +173,6 @@ namespace gip.mes.datamodel
                 unicode: false);
             insertName.AddAnnotation("SqlServer:ValueGenerationStrategy", SqlServerValueGenerationStrategy.None);
 
-            var keyOfExtSys = runtimeEntityType.AddProperty(
-                "KeyOfExtSys",
-                typeof(string),
-                propertyInfo: typeof(FacilityBooking).GetProperty("KeyOfExtSys", BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly),
-                fieldInfo: typeof(FacilityBooking).GetField("_KeyOfExtSys", BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly),
-                propertyAccessMode: PropertyAccessMode.PreferFieldDuringConstruction,
-                nullable: true,
-                maxLength: 40,
-                unicode: false);
-            keyOfExtSys.AddAnnotation("SqlServer:ValueGenerationStrategy", SqlServerValueGenerationStrategy.None);
-
             var inwardCompanyMaterialID = runtimeEntityType.AddProperty(
                 "InwardCompanyMaterialID",
                 typeof(Guid?),
@@ -302,6 +291,17 @@ namespace gip.mes.datamodel
                 nullable: true);
             inwardXMLIdentification.AddAnnotation("Relational:ColumnType", "text");
             inwardXMLIdentification.AddAnnotation("SqlServer:ValueGenerationStrategy", SqlServerValueGenerationStrategy.None);
+
+            var keyOfExtSys = runtimeEntityType.AddProperty(
+                "KeyOfExtSys",
+                typeof(string),
+                propertyInfo: typeof(FacilityBooking).GetProperty("KeyOfExtSys", BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly),
+                fieldInfo: typeof(FacilityBooking).GetField("_KeyOfExtSys", BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly),
+                propertyAccessMode: PropertyAccessMode.PreferFieldDuringConstruction,
+                nullable: true,
+                maxLength: 40,
+                unicode: false);
+            keyOfExtSys.AddAnnotation("SqlServer:ValueGenerationStrategy", SqlServerValueGenerationStrategy.None);
 
             var mDBalancingModeID = runtimeEntityType.AddProperty(
                 "MDBalancingModeID",

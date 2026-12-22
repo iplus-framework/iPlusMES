@@ -419,13 +419,6 @@ public partial class FacilityBooking : VBEntityObject
         set { SetProperty<DateTime>(ref _InsertDate, value); }
     }
 
-    string _KeyOfExtSys;
-    public string KeyOfExtSys 
-    {
-        get { return _KeyOfExtSys; }
-        set { SetProperty<string>(ref _KeyOfExtSys, value); }
-    }
-
     double _InwardQuantityAmb;
     public double InwardQuantityAmb 
     {
@@ -487,6 +480,13 @@ public partial class FacilityBooking : VBEntityObject
     {
         get { return _FacilityInventoryPosID; }
         set { SetForeignKeyProperty<Guid?>(ref _FacilityInventoryPosID, value, "FacilityInventoryPos", _FacilityInventoryPos, FacilityInventoryPos != null ? FacilityInventoryPos.FacilityInventoryPosID : default(Guid?)); }
+    }
+
+    string _KeyOfExtSys;
+    public string KeyOfExtSys 
+    {
+        get { return _KeyOfExtSys; }
+        set { SetProperty<string>(ref _KeyOfExtSys, value); }
     }
 
     private Company _CPartnerCompany;
