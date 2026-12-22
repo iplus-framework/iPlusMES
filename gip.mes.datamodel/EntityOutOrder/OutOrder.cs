@@ -28,7 +28,7 @@ namespace gip.mes.datamodel
     [ACPropertyEntity(18, "CPartnerCompany", "en{'Contract Partner'}de{'Vertragspartner'}", Const.ContextDatabase + "\\CPartnerCompanyList", "", true)]
     [ACPropertyEntity(19, ConstApp.IssuerCompanyAddress, ConstApp.IssuerCompanyAddress_ACCaption, Const.ContextDatabase + "\\" + CompanyAddress.ClassName + Const.DBSetAsEnumerablePostfix, "", true)]
     [ACPropertyEntity(20, ConstApp.IssuerCompanyPerson, ConstApp.IssuerCompanyPerson_ACCaption, Const.ContextDatabase + "\\" + CompanyPerson.ClassName + Const.DBSetAsEnumerablePostfix, "", true)]
-    [ACPropertyEntity(21, MDCurrency.ClassName, "en{'Currency'}de{'Währung'}", Const.ContextDatabase + "\\" + MDCurrency.ClassName + Const.DBSetAsEnumerablePostfix, "", true)]
+    [ACPropertyEntity(21, MDCurrency.ClassName, "en{'Currency'}de{'Wï¿½hrung'}", Const.ContextDatabase + "\\" + MDCurrency.ClassName + Const.DBSetAsEnumerablePostfix, "", true)]
     [ACPropertyEntity(22, ConstApp.KeyOfExtSys, ConstApp.EntityTranslateKeyOfExtSys, "", "", true)]
     [ACPropertyEntity(496, Const.EntityInsertDate, Const.EntityTransInsertDate)]
     [ACPropertyEntity(497, Const.EntityInsertName, Const.EntityTransInsertName)]
@@ -386,7 +386,7 @@ namespace gip.mes.datamodel
             {
                 if (OutOrderPos_OutOrder != null && OutOrderPos_OutOrder.Any())
                 {
-                    return OutOrderPos_OutOrder.Where(c => c.PriceNet < 0).Sum(o => o.PriceNet);
+                    return GetOrderPositions().Where(c => c.PriceNet < 0).Sum(o => o.PriceNet);
                 }
                 return 0;
             }
@@ -400,10 +400,25 @@ namespace gip.mes.datamodel
             {
                 if (OutOrderPos_OutOrder != null && OutOrderPos_OutOrder.Any())
                 {
-                    return OutOrderPos_OutOrder.Where(c => c.TotalPrice >= 0).Sum(o => o.TotalPrice);
+                    return GetOrderPositions().Where(c => c.TotalPrice >= 0).Sum(o => o.TotalPrice);
                 }
                 return 0;
             }
+        }
+
+        /// <summary>
+        /// Returns the positions that represent order lines (root and group positions).
+        /// Child positions created for invoices, delivery notes or other derived records
+        /// (ParentOutOrderPosID) are excluded, unless their parent belongs to another
+        /// order (e.g. contract call-off positions in release orders).
+        /// </summary>
+        public IEnumerable<OutOrderPos> GetOrderPositions()
+        {
+            ICollection<OutOrderPos> positions = OutOrderPos_OutOrder;
+            if (positions == null || positions.Count == 0)
+                return Enumerable.Empty<OutOrderPos>();
+            HashSet<Guid> orderPosIDs = new HashSet<Guid>(positions.Select(c => c.OutOrderPosID));
+            return positions.Where(c => !c.ParentOutOrderPosID.HasValue || !orderPosIDs.Contains(c.ParentOutOrderPosID.Value));
         }
 
         #endregion

@@ -590,7 +590,7 @@ namespace gip.bso.sales
         {
             if (OutDeliveryNoteManager != null)
                 OutDeliveryNoteManager.HandleIOrderPosPropertyChange(DatabaseApp, this, e.PropertyName,
-                    CurrentOutOrder, CurrentOutOrderPos, CurrentOutOrder.OutOrderPos_OutOrder.Select(c => (IOutOrderPos)c).ToList(), CurrentOutOrder?.BillingCompanyAddress);
+                    CurrentOutOrder, CurrentOutOrderPos, CurrentOutOrder.GetOrderPositions().Select(c => (IOutOrderPos)c).ToList(), CurrentOutOrder?.BillingCompanyAddress);
         }
 
         /// <summary>
@@ -1841,7 +1841,7 @@ namespace gip.bso.sales
             if (CurrentOutOrder != null)
             {
                 CurrentOutOrder.OnPricePropertyChanged();
-                OutDeliveryNoteManager.CalculateTaxOverview(this, CurrentOutOrder, CurrentOutOrder.OutOrderPos_OutOrder.Select(c => (IOutOrderPos)c).ToList());
+                OutDeliveryNoteManager.CalculateTaxOverview(this, CurrentOutOrder, CurrentOutOrder.GetOrderPositions().Select(c => (IOutOrderPos)c).ToList());
             }
         }
 
@@ -2268,7 +2268,7 @@ namespace gip.bso.sales
 
             List<OutOrderPos> posData = new List<OutOrderPos>();
 
-            foreach (var outOrderPos in CurrentOutOrder.OutOrderPos_OutOrder.Where(c => c.GroupOutOrderPosID == null && c.PriceNet >= 0).OrderBy(p => p.Position))
+            foreach (var outOrderPos in CurrentOutOrder.GetOrderPositions().Where(c => c.GroupOutOrderPosID == null && c.PriceNet >= 0).OrderBy(p => p.Position))
             {
                 posData.Add(outOrderPos);
                 BuildOutOrderPosDataRecursive(posData, outOrderPos.Items);
@@ -2284,14 +2284,14 @@ namespace gip.bso.sales
             }
 
             OutOrderPosDataList = posData;
-            OutOrderPosDiscountList = CurrentOutOrder.OutOrderPos_OutOrder.Where(c => c.PriceNet < 0).OrderBy(s => s.Sequence).ToList();
+            OutOrderPosDiscountList = CurrentOutOrder.GetOrderPositions().Where(c => c.PriceNet < 0).OrderBy(s => s.Sequence).ToList();
             if (OutOrderPosDiscountList != null && OutOrderPosDiscountList.Any())
             {
                 //OutOfferPosDiscountList.Add(new OutOfferPos() { Comment = "Rabatt in Summe:", PriceNet = (decimal)CurrentOutOffer.PosPriceNetDiscount });
                 OutOrderPosDiscountList.Add(new OutOrderPos() { Comment = Root.Environment.TranslateMessageLC(this, "Info50077", langCode), PriceNet = (decimal)CurrentOutOrder.PosPriceNetTotal }); //Info50064.
             }
 
-            OutDeliveryNoteManager.CalculateTaxOverview(this, CurrentOutOrder, CurrentOutOrder.OutOrderPos_OutOrder.Select(c => (IOutOrderPos)c).ToList());
+            OutDeliveryNoteManager.CalculateTaxOverview(this, CurrentOutOrder, CurrentOutOrder.GetOrderPositions().Select(c => (IOutOrderPos)c).ToList());
         }
 
         private void BuildOutOrderPosDataRecursive(List<OutOrderPos> posDataList, IEnumerable<OutOrderPos> outOfferPosList)
