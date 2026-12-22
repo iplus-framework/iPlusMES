@@ -751,7 +751,7 @@ namespace gip.mes.facility
         }
 
         [ACMethodInfo("", "en{'NewInvoiceFromOutOrder'}de{'NewInvoiceFromOutOrder'}", 9999, true, Global.ACKinds.MSMethodPrePost)]
-        public Msg NewInvoiceFromOutOrder(DatabaseApp databaseApp, OutOrder outOrder, DateTime? invoiceDate = null)
+        public Msg NewInvoiceFromOutOrder(DatabaseApp databaseApp, OutOrder outOrder, Invoice referenceInvoice, DateTime? invoiceDate = null)
         {
             Msg msg = null;
             if (!PreExecute("NewInvoiceFromOutOrder"))
@@ -776,8 +776,6 @@ namespace gip.mes.facility
                 if (!String.IsNullOrEmpty(countryCode))
                     countryCode = "-" + countryCode;
 
-                Invoice referenceInvoice = outOrder.Invoice_OutOrder.OrderByDescending(c=>c.InvoiceDate).FirstOrDefault();
-
                 string secondaryKey = Root.NoManager.GetNewNo(Database, typeof(Invoice), Invoice.NoColumnName, Invoice.FormatNewNo + countryCode, this);
                 Invoice invoice = Invoice.NewACObject(databaseApp, null, secondaryKey);
                 invoice.OutOrder = outOrder;
@@ -798,6 +796,7 @@ namespace gip.mes.facility
                 invoice.MDTermOfPayment = outOrder.MDTermOfPayment;
                 invoice.XMLDesignStart = outOrder.XMLDesignStart;
                 invoice.XMLDesignEnd = outOrder.XMLDesignEnd;
+                databaseApp.Invoice.AddObject(invoice);
 
                 List<OutOrderPos> items =
                     outOrder
@@ -885,6 +884,116 @@ namespace gip.mes.facility
                 };
             }
             return null;
+        }
+
+        /// <summary>
+        /// Copies an existing invoice and creates a new invoice as a storno (credit note) or corrected reissue.
+        /// The new invoice references the original incorrect invoice via Invoice1_ReferenceInvoice.
+        /// </summary>
+        /// <param name="databaseApp">The database context</param>
+        /// <param name="sourceInvoice">The original incorrect invoice to copy</param>
+        /// <param name="eInvoiceType">The e-invoice type to set (e.g. credit note for storno, corrected invoice for a corrected reissue)</param>
+        /// <param name="referenceInvoice">The original incorrect invoice to reference (usually the same as sourceInvoice)</param>
+        /// <param name="negateAmounts">
+        /// If true the copied invoice is created as a negative document: the quantities
+        /// (TargetQuantityUOM, TargetQuantity) and the invoice totals (PriceNet, PriceGross) are negated.
+        /// The unit prices on the positions (PriceNet, PriceGross) stay positive, so the negative quantity
+        /// reverses the line (TotalPrice = TargetQuantity * PriceNet becomes negative).
+        /// </param>
+        /// <param name="eInvoiceBusinessProcessType">
+        /// Optional e-invoice business process type to set on the new invoice.
+        /// When null or empty the field is left unchanged.
+        /// </param>
+        /// <returns>The newly created invoice</returns>
+        [ACMethodInfo("", "en{'CopyInvoiceForStorno'}de{'Rechnung für Storno kopieren'}", 9999, true, Global.ACKinds.MSMethodPrePost)]
+        public Invoice CopyInvoiceForStorno(DatabaseApp databaseApp, Invoice sourceInvoice, int? eInvoiceType, Invoice referenceInvoice, bool negateAmounts = false, string eInvoiceBusinessProcessType = null)
+        {
+            Invoice newInvoice = null;
+            try
+            {
+                if (sourceInvoice == null)
+                    return null;
+
+                string countryCode = sourceInvoice.BillingCompanyAddress?.MDCountry?.MDKey;
+                if (!String.IsNullOrEmpty(countryCode))
+                    countryCode = "-" + countryCode;
+                string secondaryKey = Root.NoManager.GetNewNo(Database, typeof(Invoice), Invoice.NoColumnName, Invoice.FormatNewNo + countryCode, this);
+                newInvoice = Invoice.NewACObject(databaseApp, null, secondaryKey);
+
+                // Copy header fields from the source invoice
+                newInvoice.OutOrder = sourceInvoice.OutOrder;
+                newInvoice.MDInvoiceState = sourceInvoice.MDInvoiceState;
+                newInvoice.MDInvoiceType = sourceInvoice.MDInvoiceType;
+                newInvoice.InvoiceDate = DateTime.Now;
+                newInvoice.CustomerCompany = sourceInvoice.CustomerCompany;
+                newInvoice.BillingCompanyAddress = sourceInvoice.BillingCompanyAddress;
+                newInvoice.DeliveryCompanyAddress = sourceInvoice.DeliveryCompanyAddress;
+                newInvoice.IssuerCompanyAddress = sourceInvoice.IssuerCompanyAddress;
+                newInvoice.Comment = sourceInvoice.Comment;
+                newInvoice.MDCurrency = sourceInvoice.MDCurrency;
+                newInvoice.UpdateExchangeRate();
+                newInvoice.IssuerCompanyPerson = sourceInvoice.IssuerCompanyPerson;
+                newInvoice.MDTermOfPayment = sourceInvoice.MDTermOfPayment;
+                newInvoice.XMLDesignStart = sourceInvoice.XMLDesignStart;
+                newInvoice.XMLDesignEnd = sourceInvoice.XMLDesignEnd;
+                // Negative document: the invoice totals are negated (the positions are negated as well)
+                newInvoice.PriceNet = negateAmounts ? -sourceInvoice.PriceNet : sourceInvoice.PriceNet;
+                newInvoice.PriceGross = negateAmounts ? -sourceInvoice.PriceGross : sourceInvoice.PriceGross;
+
+                // Set the e-invoice type (e.g. credit note for storno, corrected invoice for a corrected reissue)
+                newInvoice.EInvoiceType = eInvoiceType;
+
+                // Optional e-invoice business process type
+                if (!string.IsNullOrEmpty(eInvoiceBusinessProcessType))
+                    newInvoice.EInvoiceBusinessProcessType = eInvoiceBusinessProcessType;
+
+                // Reference the original incorrect invoice for the audit trail
+                newInvoice.Invoice1_ReferenceInvoice = referenceInvoice;
+
+                databaseApp.Invoice.AddObject(newInvoice);
+
+                if (!sourceInvoice.InvoicePos_Invoice.IsLoaded)
+                    sourceInvoice.InvoicePos_Invoice.Load();
+
+                // Copy all invoice positions
+                int nr = 0;
+                foreach (InvoicePos sourcePos in sourceInvoice.InvoicePos_Invoice.OrderBy(c => c.Sequence))
+                {
+                    nr++;
+                    InvoicePos newPos = InvoicePos.NewACObject(databaseApp, newInvoice);
+                    newPos.Sequence = nr;
+                    newPos.Material = sourcePos.Material;
+                    newPos.MDUnit = sourcePos.MDUnit;
+                    // Negative document: negate the quantity, the unit prices stay positive
+                    // (TotalPrice = TargetQuantity * PriceNet becomes negative)
+                    newPos.TargetQuantityUOM = negateAmounts ? -sourcePos.TargetQuantityUOM : sourcePos.TargetQuantityUOM;
+                    newPos.TargetQuantity = negateAmounts ? -sourcePos.TargetQuantity : sourcePos.TargetQuantity;
+                    newPos.PriceNet = sourcePos.PriceNet;
+                    newPos.PriceGross = sourcePos.PriceGross;
+                    newPos.SalesTax = sourcePos.SalesTax;
+                    newPos.MDCountrySalesTax = sourcePos.MDCountrySalesTax;
+                    newPos.MDCountrySalesTaxMDMaterialGroup = sourcePos.MDCountrySalesTaxMDMaterialGroup;
+                    newPos.MDCountrySalesTaxMaterial = sourcePos.MDCountrySalesTaxMaterial;
+                    newPos.Comment = sourcePos.Comment;
+                    newPos.XMLDesign = sourcePos.XMLDesign;
+                }
+
+                MsgWithDetails msg = databaseApp.ACSaveChanges();
+                if (msg != null)
+                {
+                    this.Messages.LogMessageMsg(msg);
+                    throw new Exception("Error saving new invoice for storno: " + msg.Message);
+                }
+            }
+            catch (Exception ec)
+            {
+                if (newInvoice != null && newInvoice.EntityState == System.Data.EntityState.Added)
+                {
+                    databaseApp.Invoice.DeleteObject(newInvoice);
+                }
+                throw new Exception("Error copying invoice for storno: " + ec.Message, ec);
+            }
+            return newInvoice;
         }
 
         #endregion
