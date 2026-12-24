@@ -132,6 +132,7 @@ namespace gip.mes.cmdlet.ControlScript
 
         protected override void ProcessRecord()
         {
+            AppContext.SetSwitch("Switch.System.IO.Compression.ZipFile.UseBackslash", false);
             VBPowerShellSettings iPlusCmdLetSettings = FactorySettings.Factory(VarioData);
 
             if (gip.core.datamodel.Database.Root == null)
