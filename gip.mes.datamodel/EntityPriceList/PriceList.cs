@@ -30,6 +30,15 @@ namespace gip.mes.datamodel
         [NotMapped]
         public const string FormatNewNo = "PriceList{0}";
 
+        [NotMapped]
+        static public string KeyACIdentifier
+        {
+            get
+            {
+                return NoColumnName;
+            }
+        }
+
         #region New/Delete
 
         public static PriceList NewACObject(DatabaseApp dbApp, IACObject parentACObject, string secondaryKey)

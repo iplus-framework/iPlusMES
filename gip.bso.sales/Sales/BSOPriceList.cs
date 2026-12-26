@@ -1,4 +1,5 @@
-﻿using gip.core.datamodel;
+﻿using gip.core.autocomponent;
+using gip.core.datamodel;
 using gip.mes.autocomponent;
 using gip.mes.datamodel;
 using System.Collections.Generic;
@@ -93,7 +94,6 @@ namespace gip.bso.sales.Sales
                 BSOMaterialExplorer_Child.Value.Search();
 
             Search();
-            LoadPriceListPositions();
             return true;
         }
 
@@ -144,13 +144,10 @@ namespace gip.bso.sales.Sales
             set
             {
                 if (AccessPrimary == null) return;
-                if (AccessPrimary.Selected != value)
-                {
-                    AccessPrimary.Selected = value;
-                    OnPropertyChanged("SelectedPriceList");
+                AccessPrimary.Selected = value;
+                OnPropertyChanged("SelectedPriceList");
 
-                    LoadPriceListPositions();
-                }
+                LoadPriceListPositions();
             }
         }
 
@@ -188,20 +185,13 @@ namespace gip.bso.sales.Sales
                     _SelectedPriceListMaterial = value;
                     OnPropertyChanged("SelectedPriceListMaterial");
 
-                    if (_SelectedPriceListMaterial != null)
-                    {
-                        AccessQueueMaterial.Selected = _SelectedPriceListMaterial.Material;
-                    }
-                    else
-                        AccessQueueMaterial.Selected = null;
+                    AccessQueueMaterial.Selected = _SelectedPriceListMaterial != null ? _SelectedPriceListMaterial.Material : null;
                     OnPropertyChanged("SelectedQueueMaterial");
+
+                    AccessQueueMaterial.NavSearch();
+                    OnPropertyChanged("QueueMaterialList");
                 }
             }
-        }
-
-        private void _SelectedPriceListMaterial_PropertyChanged(object sender, System.ComponentModel.PropertyChangedEventArgs e)
-        {
-            throw new NotImplementedException();
         }
 
         private List<PriceListMaterial> _PriceListMaterialList;
@@ -226,67 +216,82 @@ namespace gip.bso.sales.Sales
         private List<PriceListMaterial> LoadPriceListMaterialList()
         {
             if (SelectedPriceList == null) return null;
-            return SelectedPriceList.PriceListMaterial_PriceList.OrderBy(c => c.Material.MaterialNo).ToList();
+            return SelectedPriceList.PriceListMaterial_PriceList.OrderBy(c => c.Material != null ? c.Material.MaterialNo : String.Empty).ToList();
         }
 
         #endregion
 
         #region PriceListMaterial -> Methods
 
-        [ACMethodInfo(MDCountrySalesTaxMDMaterialGroup.ClassName, "en{'New Position'}de{'Neue Position'}", 999, Description = "Creates a new empty price list position, adds it to PriceListMaterialList and selects it in SelectedPriceListMaterial.")] 
-        public void NewPriceListMaterial()
+        private void AddPriceListMaterial(PriceListMaterial entity)
         {
-            PriceListMaterial entity = PriceListMaterial.NewACObject(DatabaseApp, SelectedPriceList);
-            PriceListMaterialList.Add(entity);
-            OnPropertyChanged("PriceListMaterialList");
+            // Add to the tracked navigation collection so EF persists the position and OnPreSave sees it.
+            if (!SelectedPriceList.PriceListMaterial_PriceList.Contains(entity))
+                SelectedPriceList.PriceListMaterial_PriceList.Add(entity);
+            // Assign a new list instance because the DataGrid only refreshes plain List<T> on a changed reference.
+            PriceListMaterialList = PriceListMaterialList != null
+                ? new List<PriceListMaterial>(PriceListMaterialList) { entity }
+                : new List<PriceListMaterial>() { entity };
             SelectedPriceListMaterial = entity;
         }
 
-        public bool IsEnabledPriceListMaterial()
+        [ACMethodInfo(PriceListMaterial.ClassName, "en{'New Position'}de{'Neue Position'}", 999, Description = "Creates a new empty price list position, adds it to PriceListMaterialList and selects it in SelectedPriceListMaterial.")]
+        public void NewPriceListMaterial()
+        {
+            if (SelectedPriceList == null)
+                return;
+            PriceListMaterial entity = PriceListMaterial.NewACObject(DatabaseApp, SelectedPriceList);
+            AddPriceListMaterial(entity);
+        }
+
+        public bool IsEnabledNewPriceListMaterial()
         {
             return SelectedPriceList != null;
         }
 
-        [ACMethodInfo(MDCountrySalesTaxMDMaterialGroup.ClassName, "en{'New Position'}de{'Neue Position'}", 999, Description = "Creates a new price list position from the material selected in the embedded material explorer and the AssignedMaterialPrice value. Only enabled if the material is not yet in the price list and the price is greater than zero.")] 
-        public void  AssignMaterialToPriceList()
+        [ACMethodInfo(PriceListMaterial.ClassName, "en{'New Position'}de{'Neue Position'}", 999, Description = "Creates a new price list position from the material selected in the embedded material explorer and the AssignedMaterialPrice value. Only enabled if the material is not yet in the price list and the price is greater than zero.")]
+        public void AssignMaterialToPriceList()
         {
+            if (!IsEnabledAssignMaterialToPriceList())
+                return;
             PriceListMaterial entity = PriceListMaterial.NewACObject(DatabaseApp, SelectedPriceList);
             entity.Material = BSOMaterialExplorer_Child.Value.SelectedMaterial;
             entity.Price = AssignedMaterialPrice.Value;
-            PriceListMaterialList.Add(entity);
-            OnPropertyChanged("PriceListMaterialList");
-            SelectedPriceListMaterial = entity;
-        }
-        public bool IsEnabledAssignMaterialToPriceList()
-        {
-            return SelectedPriceList != null
-                && BSOMaterialExplorer_Child != null
-                && BSOMaterialExplorer_Child.Value != null
-                && BSOMaterialExplorer_Child.Value.SelectedMaterial != null
-                && AssignedMaterialPrice != null
-                && AssignedMaterialPrice.Value > 0
-                && (PriceListMaterialList == null || !PriceListMaterialList.Where(c => c.MaterialID == BSOMaterialExplorer_Child.Value.SelectedMaterial.MaterialID).Any());
+            AddPriceListMaterial(entity);
+            AssignedMaterialPrice = null;
         }
 
-        [ACMethodInfo(MDCountrySalesTaxMDMaterialGroup.ClassName, "en{'Delete Position'}de{'Position löschen'}", 999, Description = "Deletes the price list position selected in SelectedPriceListMaterial from the database.")]
+        public bool IsEnabledAssignMaterialToPriceList()
+        {
+            if (SelectedPriceList == null
+                || BSOMaterialExplorer_Child == null
+                || BSOMaterialExplorer_Child.Value == null
+                || BSOMaterialExplorer_Child.Value.SelectedMaterial == null
+                || AssignedMaterialPrice == null
+                || AssignedMaterialPrice.Value <= 0)
+                return false;
+            Material selectedMaterial = BSOMaterialExplorer_Child.Value.SelectedMaterial;
+            return PriceListMaterialList == null
+                || !PriceListMaterialList.Any(c => c.MaterialID == selectedMaterial.MaterialID
+                    || (c.Material != null && c.Material.MaterialID == selectedMaterial.MaterialID));
+        }
+
+        [ACMethodInfo(PriceListMaterial.ClassName, "en{'Delete Position'}de{'Position löschen'}", 999, Description = "Deletes the price list position selected in SelectedPriceListMaterial from the database.")]
         public void DeletePriceListMaterial()
         {
-            PriceListMaterialList.Remove(SelectedPriceListMaterial);
-            Msg msg = SelectedPriceListMaterial.DeleteACObject(DatabaseApp, true);
+            PriceListMaterial entity = SelectedPriceListMaterial;
+            if (entity == null || PriceListMaterialList == null)
+                return;
+            Msg msg = entity.DeleteACObject(DatabaseApp, true);
             if (msg != null)
             {
                 Messages.MsgAsync(msg);
-                PriceListMaterialList.Add(SelectedPriceListMaterial);
                 return;
             }
-            else
-            {
-                SelectedPriceListMaterial = PriceListMaterialList != null ? PriceListMaterialList.FirstOrDefault() : null;
-                OnPropertyChanged("PriceListMaterialList");
-
-                AccessQueueMaterial.NavSearch();
-                OnPropertyChanged("QueueMaterialList");
-            }
+            if (SelectedPriceList != null)
+                SelectedPriceList.PriceListMaterial_PriceList.Remove(entity);
+            PriceListMaterialList = PriceListMaterialList.Where(c => c != entity).ToList();
+            SelectedPriceListMaterial = PriceListMaterialList.FirstOrDefault();
         }
 
         public bool IsEnabledDeletePriceListMaterial()
@@ -336,7 +341,12 @@ namespace gip.bso.sales.Sales
 
         private IQueryable<Material> _AccessQueueMaterial_NavSearchExecuting(IQueryable<Material> result)
         {
-            string[] usedMaterials = PriceListMaterialList.Where(c => c.Material != null).Select(x => x.Material.MaterialNo).ToArray();
+            if (PriceListMaterialList == null)
+                return result;
+            string[] usedMaterials = PriceListMaterialList
+                .Where(c => c != SelectedPriceListMaterial && c.Material != null)
+                .Select(x => x.Material.MaterialNo)
+                .ToArray();
             return result.Where(c => !usedMaterials.Contains(c.MaterialNo));
         }
 
@@ -464,10 +474,9 @@ namespace gip.bso.sales.Sales
 
         #region Methods
         [ACMethodCommand(PriceList.ClassName, "en{'Save'}de{'Speichern'}", (short)MISort.Save, false, Global.ACKinds.MSMethodPrePost, Description = "Saves the price list and its positions to the database. Validates that DateTo is after DateFrom (Error50401) and that no other price list with overlapping validity contains the same materials (Error50399).")]
-        public void Save()
+        public async Task Save()
         {
-            OnSave();
-            var temp = ACSaveChanges();
+            await OnSave();
         }
 
         public bool IsEnabledSave()
@@ -495,6 +504,8 @@ namespace gip.bso.sales.Sales
                         DatabaseApp.PriceList
                         .Include(c => c.PriceListMaterial_PriceList)
                         .Where(c => c.PriceListID == SelectedPriceList.PriceListID));
+            // LoadEntity does nothing when navigation already updated AccessPrimary.Selected directly.
+            LoadPriceListPositions();
             PostExecute("Load");
         }
 
@@ -508,9 +519,16 @@ namespace gip.bso.sales.Sales
         {
             if (!PreExecute("New")) return;
             string secondaryKey = Root.NoManager.GetNewNo(Database, typeof(PriceList), PriceList.NoColumnName, PriceList.FormatNewNo, this);
-            SelectedPriceList = PriceList.NewACObject(DatabaseApp, null, secondaryKey);
-            DatabaseApp.PriceList.Add(SelectedPriceList);
-            OnPropertyChanged("PriceListList");
+            PriceList newPriceList = PriceList.NewACObject(DatabaseApp, null, secondaryKey);
+            DatabaseApp.PriceList.Add(newPriceList);
+            if (AccessPrimary != null)
+            {
+                // Add to NavList before selecting it, otherwise the DataGrid rejects the selection
+                // (item not in ItemsSource) and writes back null/old selection, leaving list and form unchanged.
+                AccessPrimary.NavList.Add(newPriceList);
+                OnPropertyChanged("PriceListList");
+            }
+            SelectedPriceList = newPriceList;
             ACState = Const.SMNew;
             PostExecute("New");
         }
@@ -523,28 +541,40 @@ namespace gip.bso.sales.Sales
         [ACMethodInteraction(PriceList.ClassName, Const.Delete, (short)MISort.Delete, true, "SelectedPriceList", Global.ACKinds.MSMethodPrePost, Description = "Deletes the selected price list with all its positions and selects the first remaining price list.")]
         public void Delete()
         {
+            if (!PreExecute("Delete")) return;
+            if (SelectedPriceList == null) return;
+            foreach (PriceListMaterial item in SelectedPriceList.PriceListMaterial_PriceList.ToList())
+            {
+                SelectedPriceListMaterial = item;
+                DeletePriceListMaterial();
+            }
             SelectedPriceList.PriceListMaterial_PriceList.Clear();
-            Msg msg = SelectedPriceList.DeleteACObject(DatabaseApp, true);
+            PriceList deletedPriceList = SelectedPriceList;
+            Msg msg = deletedPriceList.DeleteACObject(DatabaseApp, true);
             if (msg != null)
             {
                 Messages.MsgAsync(msg);
                 return;
             }
-            if (AccessPrimary == null) return; AccessPrimary.NavList.Remove(SelectedPriceList);
+            if (AccessPrimary == null) return;
+            AccessPrimary.NavList.Remove(deletedPriceList);
             SelectedPriceList = AccessPrimary.NavList.FirstOrDefault();
             Load();
+            PostExecute("Delete");
         }
 
         public bool IsEnabledDelete()
         {
-            return true;
+            return SelectedPriceList != null;
         }
 
-        [ACMethodCommand(OutOffer.ClassName, "en{'Search'}de{'Suchen'}", (short)MISort.Search, Description = "Executes the search with the current query definition and refreshes the PriceListList property.")]
+        [ACMethodCommand(PriceList.ClassName, "en{'Search'}de{'Suchen'}", (short)MISort.Search, Description = "Executes the search with the current query definition and refreshes the PriceListList property.")]
         public void Search()
         {
-            if (AccessPrimary == null) return; AccessPrimary.NavSearch(DatabaseApp);
-            OnPropertyChanged("PriceList");
+            if (AccessPrimary == null) return;
+            AccessPrimary.NavSearch(DatabaseApp);
+            LoadPriceListPositions();
+            OnPropertyChanged("PriceListList");
         }
 
 
@@ -567,34 +597,125 @@ namespace gip.bso.sales.Sales
                 else
                 {
                     // Error50399. PriceListNo, MaterialNos, MateralGroupMDkeys
-                    string[] currentMaterialNos = SelectedPriceList.PriceListMaterial_PriceList.Select(c => c.Material.MaterialNo).ToArray();
-                    PriceList concurentPriceList =
-                        DatabaseApp
-                        .PriceList
-                        .Where(c =>
-                                    c.PriceListID != SelectedPriceList.PriceListID
-                                    &&
-                                    (
-                                        c.DateFrom <= SelectedPriceList.DateFrom && (c.DateTo ?? DateTime.Now) >= SelectedPriceList.DateFrom
-                                        || c.DateFrom >= (SelectedPriceList.DateTo ?? DateTime.Now) && (c.DateTo ?? DateTime.Now) <= (SelectedPriceList.DateTo ?? DateTime.Now)
-                                    )
-                                    && c.PriceListMaterial_PriceList.Select(x => x.Material.MaterialNo).Intersect(currentMaterialNos).Any()
-                                )
-                       .FirstOrDefault();
-
-                    if (concurentPriceList != null)
+                    string[] currentMaterialNos = SelectedPriceList.PriceListMaterial_PriceList
+                        .Where(c => c.Material != null)
+                        .Select(c => c.Material.MaterialNo)
+                        .ToArray();
+                    if (currentMaterialNos.Any())
                     {
-                        List<string> materialNos = concurentPriceList.PriceListMaterial_PriceList.Select(c => c.Material.MaterialNo).Intersect(currentMaterialNos).ToList();
-                        result = new Msg()
+                        PriceList concurentPriceList =
+                            DatabaseApp
+                            .PriceList
+                            .Where(c =>
+                                        c.PriceListID != SelectedPriceList.PriceListID
+                                        &&
+                                        (
+                                            c.DateFrom <= SelectedPriceList.DateFrom && (c.DateTo ?? DateTime.Now) >= SelectedPriceList.DateFrom
+                                            || c.DateFrom >= (SelectedPriceList.DateTo ?? DateTime.Now) && (c.DateTo ?? DateTime.Now) <= (SelectedPriceList.DateTo ?? DateTime.Now)
+                                        )
+                                        && c.PriceListMaterial_PriceList.Select(x => x.Material.MaterialNo).Intersect(currentMaterialNos).Any()
+                                    )
+                           .FirstOrDefault();
+
+                        if (concurentPriceList != null)
                         {
-                            Message = Root.Environment.TranslateMessage(this, "Error50399", concurentPriceList.PriceListNo, string.Join(",", materialNos)),
-                            MessageLevel = eMsgLevel.Error
-                        };
+                            List<string> materialNos = concurentPriceList.PriceListMaterial_PriceList.Select(c => c.Material.MaterialNo).Intersect(currentMaterialNos).ToList();
+                            result = new Msg()
+                            {
+                                Message = Root.Environment.TranslateMessage(this, "Error50399", concurentPriceList.PriceListNo, string.Join(",", materialNos)),
+                                MessageLevel = eMsgLevel.Error
+                            };
+                        }
                     }
                 }
             }
 
             return result;
+        }
+
+        protected override bool HandleExecuteACMethod(out object result, AsyncMethodInvocationMode invocationMode, string acMethodName, core.datamodel.ACClassMethod acClassMethod, params object[] acParameter)
+        {
+            result = null;
+            switch (acMethodName)
+            {
+                case nameof(Save):
+                    _ = Save();
+                    return true;
+                case nameof(IsEnabledSave):
+                    result = IsEnabledSave();
+                    return true;
+                case nameof(UndoSave):
+                    UndoSave();
+                    return true;
+                case nameof(IsEnabledUndoSave):
+                    result = IsEnabledUndoSave();
+                    return true;
+                case nameof(Load):
+                    Load(acParameter.Count() == 1 ? (Boolean)acParameter[0] : false);
+                    return true;
+                case nameof(IsEnabledLoad):
+                    result = IsEnabledLoad();
+                    return true;
+                case nameof(New):
+                    New();
+                    return true;
+                case nameof(IsEnabledNew):
+                    result = IsEnabledNew();
+                    return true;
+                case nameof(Delete):
+                    Delete();
+                    return true;
+                case nameof(IsEnabledDelete):
+                    result = IsEnabledDelete();
+                    return true;
+                case nameof(Search):
+                    Search();
+                    return true;
+                case nameof(NewPriceListMaterial):
+                    NewPriceListMaterial();
+                    return true;
+                case nameof(IsEnabledNewPriceListMaterial):
+                    result = IsEnabledNewPriceListMaterial();
+                    return true;
+                case nameof(AssignMaterialToPriceList):
+                    AssignMaterialToPriceList();
+                    return true;
+                case nameof(IsEnabledAssignMaterialToPriceList):
+                    result = IsEnabledAssignMaterialToPriceList();
+                    return true;
+                case nameof(DeletePriceListMaterial):
+                    DeletePriceListMaterial();
+                    return true;
+                case nameof(IsEnabledDeletePriceListMaterial):
+                    result = IsEnabledDeletePriceListMaterial();
+                    return true;
+            }
+            return base.HandleExecuteACMethod(out result, invocationMode, acMethodName, acClassMethod, acParameter);
+        }
+
+        public override IEnumerable<string> GetPropsToObserveForIsEnabled(string acMethodName)
+        {
+            switch (acMethodName)
+            {
+                case nameof(Search):
+                case nameof(New):
+                case nameof(IsEnabledNew):
+                    return new string[] { nameof(InitState) };
+                case nameof(Load):
+                case nameof(IsEnabledLoad):
+                case nameof(Delete):
+                case nameof(IsEnabledDelete):
+                    return new string[] { nameof(ACState), nameof(SelectedPriceList) };
+                case nameof(NewPriceListMaterial):
+                case nameof(IsEnabledNewPriceListMaterial):
+                case nameof(AssignMaterialToPriceList):
+                case nameof(IsEnabledAssignMaterialToPriceList):
+                case nameof(DeletePriceListMaterial):
+                case nameof(IsEnabledDeletePriceListMaterial):
+                    return new string[] { nameof(SelectedPriceList), nameof(SelectedPriceListMaterial), nameof(PriceListMaterialList), nameof(AssignedMaterialPrice) };
+                default:
+                    return base.GetPropsToObserveForIsEnabled(acMethodName);
+            }
         }
         #endregion
     }

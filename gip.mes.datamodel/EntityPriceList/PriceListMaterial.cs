@@ -16,6 +16,15 @@ namespace gip.mes.datamodel
         [NotMapped]
         public const string ClassName = "PriceListMaterial";
 
+        [NotMapped]
+        static public string KeyACIdentifier
+        {
+            get
+            {
+                return "PriceListMaterialID";
+            }
+        }
+
         #region New/Delete
 
         public static PriceListMaterial NewACObject(DatabaseApp dbApp, IACObject parentACObject)
@@ -24,8 +33,13 @@ namespace gip.mes.datamodel
             entity.PriceListMaterialID = Guid.NewGuid();
             entity.Context = dbApp;
             entity.DefaultValuesACObject();
-            if (parentACObject != null && parentACObject is PriceList)
-                entity.PriceList = parentACObject as PriceList;
+            PriceList priceList = parentACObject as PriceList;
+            if (priceList != null)
+            {
+                entity.PriceList = priceList;
+                if (!priceList.PriceListMaterial_PriceList.Contains(entity))
+                    priceList.PriceListMaterial_PriceList.Add(entity);
+            }
             return entity;
         }
 
