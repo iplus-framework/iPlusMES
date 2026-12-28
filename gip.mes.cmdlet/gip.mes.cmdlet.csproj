@@ -53,6 +53,8 @@
     <Reference Include="System.Management.Automation, Version=3.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35, processorArchitecture=MSIL">
       <HintPath>..\..\packages\Microsoft.PowerShell.5.ReferenceAssemblies.1.1.0\lib\net4\System.Management.Automation.dll</HintPath>
     </Reference>
+    <Reference Include="System.IO.Compression" />
+    <Reference Include="System.IO.Compression.FileSystem" />
     <Reference Include="System.Transactions" />
     <Reference Include="System.Xml.Linq" />
     <Reference Include="System.Data.DataSetExtensions" />
@@ -67,6 +69,7 @@
     <Compile Include="Config\iPlusConfig.cs" />
     <Compile Include="ControlScript\iPlusResourceCleanUpCmdlet.cs" />
     <Compile Include="ControlScript\iPlusResourceExportZipCmdlet.cs" />
+    <Compile Include="ControlScript\iPlusZipBadPathCmdlets.cs" />
     <Compile Include="ControlScript\Model\ProjectEnum.cs" />
     <Compile Include="DBSync\DbSyncConst.cs" />
     <Compile Include="DBSync\Model\DbSyncerInfo.cs" />
