@@ -412,7 +412,7 @@ namespace gip.bso.sales
                 return new List<ACFilterItem>()
                 {
                     new ACFilterItem(Global.FilterTypes.filter, OutOrder.NoColumnName, Global.LogicalOperators.contains, Global.Operators.or, null, true, true),
-                    new ACFilterItem(Global.FilterTypes.filter, "Comment", Global.LogicalOperators.contains, Global.Operators.and, "", false, false)
+                    new ACFilterItem(Global.FilterTypes.filter, "Comment", Global.LogicalOperators.contains, Global.Operators.and, "", true, false)
                 };
             }
         }

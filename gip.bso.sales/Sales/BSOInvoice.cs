@@ -503,7 +503,7 @@ namespace gip.bso.sales
             {
                 List<ACFilterItem> aCFilterItems = new List<ACFilterItem>();
                 aCFilterItems.Add(new ACFilterItem(Global.FilterTypes.filter, "InvoiceNo", Global.LogicalOperators.contains, Global.Operators.and, null, true, true));
-                aCFilterItems.Add(new ACFilterItem(Global.FilterTypes.filter, "Comment", Global.LogicalOperators.contains, Global.Operators.and, "", false, false));
+                aCFilterItems.Add(new ACFilterItem(Global.FilterTypes.filter, "Comment", Global.LogicalOperators.contains, Global.Operators.and, "", true, false));
                 return aCFilterItems;
             }
         }

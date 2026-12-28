@@ -543,6 +543,44 @@ namespace gip.bso.sales.Sales
             return true;
         }
 
+        [ACMethodInteraction(PriceList.ClassName, "en{'Duplicate'}de{'Duplizieren'}", (short)MISort.New + 1, true, "SelectedPriceList", Global.ACKinds.MSMethodPrePost, Description = "Duplicates the selected price list with a new number, shifts the validity period by one year, and copies all material prices. The duplicate is selected for editing without saving it immediately.")]
+        public void Duplicate()
+        {
+            if (!PreExecute("Duplicate") || SelectedPriceList == null)
+                return;
+
+            PriceList source = SelectedPriceList;
+            string secondaryKey = Root.NoManager.GetNewNo(Database, typeof(PriceList), PriceList.NoColumnName, PriceList.FormatNewNo, this);
+            PriceList duplicate = PriceList.NewACObject(DatabaseApp, null, secondaryKey);
+            duplicate.PriceListNameTrans = source.PriceListNameTrans;
+            duplicate.MDCurrency = source.MDCurrency;
+            duplicate.DateFrom = source.DateFrom.AddYears(1);
+            duplicate.DateTo = source.DateTo?.AddYears(1);
+            duplicate.Comment = source.Comment;
+
+            foreach (PriceListMaterial sourcePosition in source.PriceListMaterial_PriceList.ToList())
+            {
+                PriceListMaterial duplicatePosition = PriceListMaterial.NewACObject(DatabaseApp, duplicate);
+                duplicatePosition.Material = sourcePosition.Material;
+                duplicatePosition.Price = sourcePosition.Price;
+            }
+
+            DatabaseApp.PriceList.Add(duplicate);
+            if (AccessPrimary != null)
+            {
+                AccessPrimary.NavList.Add(duplicate);
+                OnPropertyChanged("PriceListList");
+            }
+            SelectedPriceList = duplicate;
+            ACState = Const.SMNew;
+            PostExecute("Duplicate");
+        }
+
+        public bool IsEnabledDuplicate()
+        {
+            return SelectedPriceList != null;
+        }
+
         [ACMethodInteraction(PriceList.ClassName, Const.Delete, (short)MISort.Delete, true, "SelectedPriceList", Global.ACKinds.MSMethodPrePost, Description = "Deletes the selected price list with all its positions and selects the first remaining price list.")]
         public void Delete()
         {
@@ -667,6 +705,12 @@ namespace gip.bso.sales.Sales
                 case nameof(IsEnabledNew):
                     result = IsEnabledNew();
                     return true;
+                case nameof(Duplicate):
+                    Duplicate();
+                    return true;
+                case nameof(IsEnabledDuplicate):
+                    result = IsEnabledDuplicate();
+                    return true;
                 case nameof(Delete):
                     Delete();
                     return true;
@@ -708,6 +752,8 @@ namespace gip.bso.sales.Sales
                     return new string[] { nameof(InitState) };
                 case nameof(Load):
                 case nameof(IsEnabledLoad):
+                case nameof(Duplicate):
+                case nameof(IsEnabledDuplicate):
                 case nameof(Delete):
                 case nameof(IsEnabledDelete):
                     return new string[] { nameof(ACState), nameof(SelectedPriceList) };

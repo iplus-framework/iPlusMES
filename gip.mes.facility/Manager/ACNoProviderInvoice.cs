@@ -43,31 +43,30 @@ namespace gip.mes.facility
 
             DateTime now = DateTime.Now;
             DateTime from = new DateTime(now.Year, 1, 1);
-            DateTime to = new DateTime(now.Year, 12, 31);
+            DateTime to = new DateTime(now.Year + 1, 1, 1);
+            string invoiceNoPrefix = String.Format("{0}/", now.Year);
+            string invoiceNoSuffix = isHRInvoice ? "/1" : "/2";
 
-            string maxInvoiceNo = dbApp.Invoice
+            List<string> invoiceNos = dbApp.Invoice
                 .Where(c =>
-                    c.InvoiceDate > from
+                    c.InvoiceDate >= from
                     && c.InvoiceDate < to
-                    && (
-                            (isHRInvoice && c.InvoiceNo.EndsWith("/1"))
-                            || (!isHRInvoice && c.InvoiceNo.EndsWith("/2"))
-                       )
+                    && c.InvoiceNo.StartsWith(invoiceNoPrefix)
+                    && c.InvoiceNo.EndsWith(invoiceNoSuffix)
                 )
-                .OrderByDescending(c => c.InvoiceDate)
                 .Select(c => c.InvoiceNo)
-                .FirstOrDefault();
+                .ToList();
             int lastInvoiceNoThisYear = 0;
-            if (!String.IsNullOrEmpty(maxInvoiceNo))
+            foreach (string invoiceNo in invoiceNos)
             {
-                string[] parts = maxInvoiceNo.Split('/');
-                if (parts != null && parts.Count() == 4)
+                if (String.IsNullOrEmpty(invoiceNo))
+                    continue;
+                string[] parts = invoiceNo.Split('/');
+                if (parts != null && parts.Length == 4)
                 {
-                    if (!String.IsNullOrEmpty(parts[1]))
-                    {
-                        if (!Int32.TryParse(parts[1], out lastInvoiceNoThisYear))
-                            lastInvoiceNoThisYear = 0;
-                    }
+                    int invoiceNoThisYear = 0;
+                    if (Int32.TryParse(parts[1], out invoiceNoThisYear) && invoiceNoThisYear > lastInvoiceNoThisYear)
+                        lastInvoiceNoThisYear = invoiceNoThisYear;
                 }
             }
             lastInvoiceNoThisYear++;

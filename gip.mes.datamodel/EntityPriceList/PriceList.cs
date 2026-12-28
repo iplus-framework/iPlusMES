@@ -1,5 +1,6 @@
 ﻿using gip.core.datamodel;
 using System;
+using System.Collections.ObjectModel;
 using System.ComponentModel.DataAnnotations.Schema;
 
 namespace gip.mes.datamodel
@@ -48,6 +49,7 @@ namespace gip.mes.datamodel
             entity.DefaultValuesACObject();
             entity.PriceListNo = secondaryKey;
             entity.DateFrom = DateTime.Now;
+            entity.PriceListMaterial_PriceList = new ObservableCollection<PriceListMaterial>();
             entity.SetInsertAndUpdateInfo(dbApp.UserName, dbApp);
             return entity;
         }

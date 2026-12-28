@@ -1,5 +1,6 @@
 ﻿using gip.core.datamodel;
 using System;
+using System.Collections.ObjectModel;
 using System.ComponentModel.DataAnnotations.Schema;
 
 namespace gip.mes.datamodel
@@ -37,6 +38,8 @@ namespace gip.mes.datamodel
             if (priceList != null)
             {
                 entity.PriceList = priceList;
+                if (priceList.PriceListMaterial_PriceList == null)
+                    priceList.PriceListMaterial_PriceList = new ObservableCollection<PriceListMaterial>();
                 if (!priceList.PriceListMaterial_PriceList.Contains(entity))
                     priceList.PriceListMaterial_PriceList.Add(entity);
             }
