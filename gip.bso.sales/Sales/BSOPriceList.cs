@@ -185,11 +185,7 @@ namespace gip.bso.sales.Sales
                     _SelectedPriceListMaterial = value;
                     OnPropertyChanged("SelectedPriceListMaterial");
 
-                    AccessQueueMaterial.Selected = _SelectedPriceListMaterial != null ? _SelectedPriceListMaterial.Material : null;
-                    OnPropertyChanged("SelectedQueueMaterial");
-
-                    AccessQueueMaterial.NavSearch();
-                    OnPropertyChanged("QueueMaterialList");
+                    RefreshQueueMaterialList();
                 }
             }
         }
@@ -343,11 +339,23 @@ namespace gip.bso.sales.Sales
         {
             if (PriceListMaterialList == null)
                 return result;
-            string[] usedMaterials = PriceListMaterialList
-                .Where(c => c != SelectedPriceListMaterial && c.Material != null)
-                .Select(x => x.Material.MaterialNo)
+            Guid[] usedMaterialIDs = PriceListMaterialList
+                .Where(c => c != SelectedPriceListMaterial && c.MaterialID != Guid.Empty)
+                .Select(c => c.MaterialID)
                 .ToArray();
-            return result.Where(c => !usedMaterials.Contains(c.MaterialNo));
+            Guid selectedMaterialID = SelectedPriceListMaterial != null ? SelectedPriceListMaterial.MaterialID : Guid.Empty;
+            return result.Where(c => !usedMaterialIDs.Contains(c.MaterialID) || c.MaterialID == selectedMaterialID);
+        }
+
+        private void RefreshQueueMaterialList()
+        {
+            Material selectedMaterial = SelectedPriceListMaterial != null ? SelectedPriceListMaterial.Material : null;
+            // NavSearch resets the selection to the first row (OnPostNavSearch -> NavigateFirst),
+            // so the assigned material has to be selected after the filtered list has been rebuilt.
+            AccessQueueMaterial.NavSearch();
+            AccessQueueMaterial.Selected = selectedMaterial;
+            OnPropertyChanged("SelectedQueueMaterial");
+            OnPropertyChanged("QueueMaterialList");
         }
 
         /// <summary>
@@ -376,9 +384,6 @@ namespace gip.bso.sales.Sales
                     }
                     AccessQueueMaterial.Selected = value;
                     OnPropertyChanged("SelectedQueueMaterial");
-
-                    AccessQueueMaterial.NavSearch();
-                    OnPropertyChanged("QueueMaterialList");
                 }
             }
         }
