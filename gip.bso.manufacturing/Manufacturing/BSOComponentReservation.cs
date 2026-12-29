@@ -161,7 +161,9 @@ namespace gip.bso.manufacturing
         [ACMethodInteraction(FacilityReservation.ClassName, "en{'View order'}de{'Auftrag anzeigen'}", (short)MISort.BringToFront, true, "SelectedFacilityReservation", Global.ACKinds.MSMethodPrePost, false, Global.ContextMenuCategory.ProdPlanLog, Description = @"Opens the order behind the selected reservation: the incoming delivery note dialog for InOrderPos reservations, otherwise the production order dialog (ProdOrderPartslistPos or ProdOrderBatchPlan reservations).")]
         public void ShowOrder()
         {
-            if (!PreExecute("Delete")) 
+            if (!IsEnabledShowOrder())
+                return;
+            if (!PreExecute(nameof(ShowOrder))) 
                 return;
 
             if (SelectedFacilityReservation.InOrderPos != null)

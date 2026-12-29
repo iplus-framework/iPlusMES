@@ -142,7 +142,7 @@ namespace gip.bso.sales
 
 
         /// <summary>
-        /// Liste aller Unternehmen, die Lieferanten sind
+        /// Liste aller Unternehmen, die Kunden sind
         /// </summary>
         [ACPropertyList(604, Company.ClassName, Description = "List of all companies flagged as customers, available for selection as order customer.")]
         public IEnumerable<Company> CompanyList

@@ -171,5 +171,6 @@ C# method names: `Search`, `NavigateFirst`, `New`, `Save`, `Delete`, `Load`,
 The button captions above are the translations of these methods (`ACMethod*`
 attributes, stored in `ACClassText`).
 
-Note: `DeliveryNoteReady`, `Delivered` and `BookDeliveryPos` are TODO stubs
-(not implemented).
+`DeliveryNoteReady` moves a delivery note from *Created* to *In Process*; `Delivered`
+completes the delivery note (same as *Finish*); `BookDeliveryPos` posts the current
+pre-booking of the selected delivery note position.

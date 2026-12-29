@@ -39,7 +39,7 @@ namespace gip.bso.facility
     /// Quants that were not included in the inventory can be added afterwards: NotUsedFacilityChargeList (SearchNotUsedFaciltiyCharge()) lists unused quants, AddFacilityCharge() ("Restore quant") adds the selected one to the inventory, NewFacilityCharge() creates a new quant via dialog and adds it to the inventory.
     /// The bookings of the selected line are in InventoryPosFacilityBookingList and InventoryPosFacilityBookingChargeList, the bookings of the whole inventory in InventoryFacilityBookingChargeList (SearchFacilityInventoryFacilityBookingCharge()).
     /// ChangeInventoryFacility() changes the storage bin of the inventory (only possible as long as no lines exist).
-    /// Delete() deletes the selected inventory with all its lines (only possible in state New or In progress); DeletePos() is a placeholder without functionality.
+    /// Delete() deletes the selected inventory with all its lines (only possible in state New or In progress); DeletePos() deletes the selected inventory line when the inventory is still open and the line has no postings.
     /// Load() re-reads the selected inventory if it was changed by other users in the meantime, UndoSave() discards unsaved changes.
     /// Configuration: OmitGenerateSiloQuantPositionConfig, GenerateInventoryPositionConfig and DefaultSuggestStockQuantity control the defaults for new inventories.
     /// Visit https://github.com/search?q=org%3Aiplus-framework%20BSOFacilityInventory&type=code
@@ -66,7 +66,7 @@ namespace gip.bso.facility
                                 Quants that were not included in the inventory can be added afterwards: NotUsedFacilityChargeList (SearchNotUsedFaciltiyCharge()) lists unused quants, AddFacilityCharge() (""Restore quant"") adds the selected one to the inventory, NewFacilityCharge() creates a new quant via dialog and adds it to the inventory.
                                 The bookings of the selected line are in InventoryPosFacilityBookingList and InventoryPosFacilityBookingChargeList, the bookings of the whole inventory in InventoryFacilityBookingChargeList (SearchFacilityInventoryFacilityBookingCharge()).
                                 ChangeInventoryFacility() changes the storage bin of the inventory (only possible as long as no lines exist).
-                                Delete() deletes the selected inventory with all its lines (only possible in state New or In progress); DeletePos() is a placeholder without functionality.
+                                Delete() deletes the selected inventory with all its lines (only possible in state New or In progress); DeletePos() deletes the selected inventory line when the inventory is still open and the line has no postings.
                                 Load() re-reads the selected inventory if it was changed by other users in the meantime, UndoSave() discards unsaved changes.
                                 Configuration: OmitGenerateSiloQuantPositionConfig, GenerateInventoryPositionConfig and DefaultSuggestStockQuantity control the defaults for new inventories.
                                 Visit https://github.com/search?q=org%3Aiplus-framework%20BSOFacilityInventory&type=code")]
@@ -1045,28 +1045,35 @@ namespace gip.bso.facility
             {
                 if (_SelectedFacilityInventoryPos != value)
                 {
+                    if (_SelectedFacilityInventoryPos != null)
+                    {
+                        _SelectedFacilityInventoryPos.PropertyChanged -= SelectedFacilityInventoryPos_PropertyChanged;
+                    }
                     _SelectedFacilityInventoryPos = value;
                     if (_SelectedFacilityInventoryPos != null)
                     {
-                        _SelectedFacilityInventoryPos.PropertyChanged -= _SelectedFacilityInventoryPos_PropertyChanged;
-                        _SelectedFacilityInventoryPos.PropertyChanged += _SelectedFacilityInventoryPos_PropertyChanged;
+                        _SelectedFacilityInventoryPos.PropertyChanged += SelectedFacilityInventoryPos_PropertyChanged;
                     }
                     IsEnabledInventoryPosEdit = IsInventoryPosEnabledEdit();
                     OnPropertyChanged(nameof(SelectedFacilityInventoryPos));
-
-                    if (SelectedFacilityInventoryPos != null)
-                    {
-                        SelectedFacilityInventoryPos.PropertyChanged -= SelectedFacilityInventoryPos_PropertyChanged;
-                        SelectedFacilityInventoryPos.PropertyChanged += SelectedFacilityInventoryPos_PropertyChanged;
-                    }
                     SetInventoryPosFacilityBookingList();
                 }
             }
         }
 
-        private void _SelectedFacilityInventoryPos_PropertyChanged(object sender, PropertyChangedEventArgs e)
+        private bool IsInventoryPosEnabledEdit()
+        {
+            return
+                IsEnabledInventoryEdit
+                && SelectedFacilityInventoryPos != null
+                && SelectedFacilityInventoryPos.MDFacilityInventoryPosState.MDFacilityInventoryPosStateIndex < (short)FacilityInventoryPosStateEnum.Finished;
+        }
+
+        private void SelectedFacilityInventoryPos_PropertyChanged(object sender, PropertyChangedEventArgs e)
         {
             FacilityInventoryPos item = sender as FacilityInventoryPos;
+            if (item == null)
+                return;
             if (e.PropertyName == nameof(item.NotAvailable))
             {
                 if (item.NotAvailable)
@@ -1095,19 +1102,7 @@ namespace gip.bso.facility
                 }
                 OnPropertyChanged(nameof(SelectedFacilityInventoryPos));
             }
-        }
-
-        private bool IsInventoryPosEnabledEdit()
-        {
-            return
-                IsEnabledInventoryEdit
-                && SelectedFacilityInventoryPos != null
-                && SelectedFacilityInventoryPos.MDFacilityInventoryPosState.MDFacilityInventoryPosStateIndex < (short)FacilityInventoryPosStateEnum.Finished;
-        }
-
-        private void SelectedFacilityInventoryPos_PropertyChanged(object sender, PropertyChangedEventArgs e)
-        {
-            if (e.PropertyName == nameof(FacilityInventoryPos.MDFacilityInventoryPosStateID))
+            else if (e.PropertyName == nameof(FacilityInventoryPos.MDFacilityInventoryPosStateID))
             {
                 IsEnabledInventoryPosEdit = IsInventoryPosEnabledEdit();
                 OnPropertyChanged(nameof(SelectedFacilityInventoryPos));
@@ -1896,9 +1891,9 @@ namespace gip.bso.facility
         }
 
         /// <summary>
-        /// News this instance.
+        /// Selects the inventory line matching the scanned barcode.
         /// </summary>
-        [ACMethodInteraction(nameof(FacilityInventory), Const.New, (short)MISort.New, true, nameof(SelectedFacilityInventory), Global.ACKinds.MSMethodPrePost, Description = "Selects the inventory line matching the scanned barcode in InputCode (FacilityChargeID). Note: the attribute uses the 'New' caption for historical reasons.")]
+        [ACMethodInteraction(nameof(FacilityInventory), "en{'Select position'}de{'Position auswählen'}", (short)MISort.New, true, nameof(SelectedFacilityInventory), Global.ACKinds.MSMethodPrePost, Description = "Selects the inventory line matching the scanned barcode in InputCode (FacilityChargeID).")]
         public void SelectPos()
         {
             if (!IsEnabledSelectPos())
@@ -2065,16 +2060,47 @@ namespace gip.bso.facility
                 && SelectedFacilityInventory.MDFacilityInventoryState.FacilityInventoryState <= FacilityInventoryStateEnum.InProgress;
         }
 
-        [ACMethodInteraction(nameof(DeletePos), ConstApp.Delete, (short)MISort.Delete, true, nameof(SelectedFacilityInventory), Global.ACKinds.MSMethodPrePost, Description = "Placeholder for deleting the selected inventory line; currently without functionality (only the enabled check is implemented).")]
+        [ACMethodInteraction(nameof(DeletePos), ConstApp.Delete, (short)MISort.Delete, true, nameof(SelectedFacilityInventory), Global.ACKinds.MSMethodPrePost, Description = "Deletes the selected inventory line (only possible while the inventory is open and the line has no postings).")]
         public void DeletePos()
         {
-            if (!IsEnabledDeletePos())
+            if (!IsEnabledDeletePos() || !PreExecute(nameof(DeletePos)))
                 return;
+
+            FacilityInventoryPos pos = SelectedFacilityInventoryPos;
+            if (pos == null)
+            {
+                PostExecute(nameof(DeletePos));
+                return;
+            }
+
+            MsgWithDetails msg = pos.DeleteACObject(DatabaseApp, false);
+            if (msg != null)
+            {
+                Messages.MsgAsync(msg);
+                PostExecute(nameof(DeletePos));
+                return;
+            }
+
+            _FacilityInventoryPosList?.Remove(pos);
+            if (SelectedFacilityInventory != null)
+            {
+                SelectedFacilityInventory.FacilityInventoryPos_FacilityInventory.Remove(pos);
+                InventoryLinesCount = Math.Max(0d, InventoryLinesCount - 1);
+            }
+            FilteredInventoryLinesCount = Math.Max(0d, FilteredInventoryLinesCount - 1);
+            SelectedFacilityInventoryPos = _FacilityInventoryPosList != null ? _FacilityInventoryPosList.FirstOrDefault() : null;
+            OnPropertyChanged(nameof(FacilityInventoryPosList));
+            PostExecute(nameof(DeletePos));
         }
 
         public bool IsEnabledDeletePos()
         {
-            return SelectedFacilityInventoryPos != null;
+            return
+                SelectedFacilityInventory != null
+                && SelectedFacilityInventory.MDFacilityInventoryState != null
+                && SelectedFacilityInventory.MDFacilityInventoryState.FacilityInventoryState <= FacilityInventoryStateEnum.InProgress
+                && SelectedFacilityInventoryPos != null
+                && !DatabaseApp.FacilityBooking.Any(c => c.FacilityInventoryPosID == SelectedFacilityInventoryPos.FacilityInventoryPosID);
         }
 
         #endregion

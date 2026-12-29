@@ -203,7 +203,7 @@ namespace gip.bso.logistics
         /// <summary>
         /// Creates a manual weighing record with the entered WeighingValue for the selected picking position and saves it.
         /// </summary>
-        [ACMethodInfo("Dialog", "en{'Weight manuell'}de{'Gewicht manuell'}", (short)501, Description = @"Creates a new Weighing record with the manually entered WeighingValue for the selected picking position (a new weighing number is generated), adds it to the position and saves it to the database. Enabled only if a picking position is selected and WeighingValue is not zero.")]
+        [ACMethodInfo("Dialog", "en{'Weight manual'}de{'Gewicht manuell'}", (short)501, Description = @"Creates a new Weighing record with the manually entered WeighingValue for the selected picking position (a new weighing number is generated), adds it to the position and saves it to the database. Enabled only if a picking position is selected and WeighingValue is not zero.")]
         public void AddManualWeighing()
         {
             if (!IsEnabledAddManualWeighing())

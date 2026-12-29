@@ -709,7 +709,7 @@ namespace gip.bso.manufacturing
         }
 
         private bool _ShowAllInOrderLines;
-        [ACPropertyInfo(511, nameof(ShowAllInOrderLines), "en{'Show of all Purchase orders'}de{'Von allen Bestellungen anzeigen'}", Description = "If true, all order lines of the selected purchase order are shown instead of only the lines of the selected material.")]
+        [ACPropertyInfo(531, nameof(ShowAllInOrderLines), "en{'Show of all Purchase orders'}de{'Von allen Bestellungen anzeigen'}", Description = "If true, all order lines of the selected purchase order are shown instead of only the lines of the selected material.")]
         public bool ShowAllInOrderLines
         {
             get
@@ -749,7 +749,7 @@ namespace gip.bso.manufacturing
 
         #region Production Order
         private VD.ProdOrderPartslist _SelectedProdOrderPartslist;
-        [ACPropertySelected(506, nameof(ProdOrderPartslist), "en{'Production order'}de{'Produktionsauftrag'}", Description = "Gets or sets the currently selected production order (order partslist) of the selected material.")]
+        [ACPropertySelected(512, nameof(ProdOrderPartslist), "en{'Production order'}de{'Produktionsauftrag'}", Description = "Gets or sets the currently selected production order (order partslist) of the selected material.")]
         public VD.ProdOrderPartslist SelectedProdOrderPartslist
         {
             get
@@ -768,7 +768,7 @@ namespace gip.bso.manufacturing
 
 
         private List<VD.ProdOrderPartslist> _ProdOrderPartslistList;
-        [ACPropertyList(507, nameof(ProdOrderPartslist), "en{'Production orders'}de{'Produktionsaufträge'}", Description = "Gets the production orders (state up to \"InProduction\") of the selected material, sorted by insertion date descending.")]
+        [ACPropertyList(513, nameof(ProdOrderPartslist), "en{'Production orders'}de{'Produktionsaufträge'}", Description = "Gets the production orders (state up to \"InProduction\") of the selected material, sorted by insertion date descending.")]
         public List<VD.ProdOrderPartslist> ProdOrderPartslistList
         {
             get
@@ -780,7 +780,7 @@ namespace gip.bso.manufacturing
         }
 
         private double _ProdOrderPartslistQuantityUOM;
-        [ACPropertyInfo(510, nameof(ProdOrderPartslistQuantityUOM), "en{'Production order size'}de{'Auftragsgröße'}", Description = "Gets or sets the order size with which the production order is created by GenerateProductionOrder(). Preset with the missing quantity of the selected material.")]
+        [ACPropertyInfo(514, nameof(ProdOrderPartslistQuantityUOM), "en{'Production order size'}de{'Auftragsgröße'}", Description = "Gets or sets the order size with which the production order is created by GenerateProductionOrder(). Preset with the missing quantity of the selected material.")]
         public double ProdOrderPartslistQuantityUOM
         {
             get
@@ -992,6 +992,8 @@ namespace gip.bso.manufacturing
         [ACMethodCommand(nameof(GenerateProductionOrder), "en{'Create production order'}de{'Produktionsauftrag erstellen'}", 810, true, Description = "Creates a new production order with the ProdOrderPartslistQuantityUOM as order size, using the first enabled BOM of the selected material. Updates the planned/missing quantities of the demand list and selects the new production order. Shows an error if the material has no enabled BOM.")]
         public void GenerateProductionOrder()
         {
+            if (SelectedPreparedMaterial == null || SelectedPreparedMaterial.Material == null)
+                return;
             Partslist partsList = SelectedPreparedMaterial.Material.Partslist_Material.Where(c => c.IsEnabled || (c.IsInEnabledPeriod != null && c.IsInEnabledPeriod.Value)).FirstOrDefault();
             if (partsList == null)
             {
@@ -1014,7 +1016,7 @@ namespace gip.bso.manufacturing
 
             // Update SelectedPreparedMaterial
             SelectedPreparedMaterial.PickingPosQuantityUOM += prodOrderPartslist.TargetQuantity;
-            SelectedPreparedMaterial.MissingQuantityUOM = ProdOrderPartslistQuantityUOM - SelectedPreparedMaterial.PickingPosQuantityUOM;
+            SelectedPreparedMaterial.MissingQuantityUOM = SelectedPreparedMaterial.TargetQuantityUOM - SelectedPreparedMaterial.PickingPosQuantityUOM;
             _PreparedMaterialList = _PreparedMaterialList.ToList();
 
             // Update SelectedTargetStorageBin

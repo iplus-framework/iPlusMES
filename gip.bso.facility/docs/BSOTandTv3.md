@@ -119,7 +119,7 @@ complete usage recipe. Key members:
 
 * Navigation: `FilterList` (saved trackings) → `SelectedFilter` (assigning re-runs the tracking)
 * Filter fields: `SelectedItemType`, `FilterSearchNo`, `SelectedTrackingStyle`, `FilterDateFrom`, `FilterDateTo`, `FilterRecalcAgain`
-* Methods: `SearchFilter()` (start tracking), `Search()`, `Filter()` (redraw graph), `SwitchDisplayType()`, `Load()`, `Save()`, `Delete()`, `DeleteAllCacheDlg()`, `ShowDetails(TandTPointPresenter)`, `RecalcEdgesRoute()`
+* Methods: `SearchFilter()` (start tracking), `Search()`, `Filter()` (redraw graph), `SwitchDisplayType()`, `Load()`, `Save()`, `Delete()`, `DeleteAllCacheDlg()`, `ShowDetails(TandTPointPresenter)`, `RecalcEdgesRoute()`, `ShowLaborInfoForDn()` (selects the mix point and lab-order item of the selected delivery note position)
 * Results: `Result` (TandTResult), `TandTMixPointList`, `DeliveryNoteList`, `FacilityChargeList`, `AvailableTandTEdges`, `DisplayTypeList`
 
 Button captions above are the translations of these methods (`ACMethod*` attributes,

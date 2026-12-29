@@ -1,6 +1,6 @@
 # MRP Planning (Material Requirements Planning)
 
-> Business object: `BSOMRPPlanning` (Assembly `gip.bso.manufacturing`, Menu: **Manufacturing → MRP Planning**; class caption: *Template schedules / Vorlagepläne*)
+> Business object: `BSOMRPPlanning` (Assembly `gip.bso.manufacturing`, Menu: **Manufacturing → MRP Planning**; class caption: *MRP Planning / MRP-Planung*)
 
 ## Definition
 

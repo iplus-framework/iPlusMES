@@ -2955,7 +2955,7 @@ namespace gip.bso.logistics
         /// about the material batch, quantity, and facility location that will be used for the booking.
         /// When changed, triggers property change notification to update bound UI controls.
         /// </summary>
-        [ACPropertySelected(500, "PropertyGroupName", "en{'TODO: PreBookingAvailableQuants'}de{'TODO: PreBookingAvailableQuants'}",
+        [ACPropertySelected(500, "PropertyGroupName", "en{'Available quant'}de{'Verfügbares Quant'}",
                             Description = @"Gets or sets the currently selected facility charge from the available pre-booking quantities list.
                                             This property is used to track which facility charge the user has selected when choosing
                                             quantities for pre-booking operations. The selected facility charge contains information
@@ -5098,10 +5098,9 @@ namespace gip.bso.logistics
                                              Executes pre and post processing steps to ensure proper booking validation and completion.
                                              Used for individual position-level booking operations that require specific handling
                                              separate from bulk booking processes.")]
-        public void BookDeliveryPos()
+        public async Task BookDeliveryPos()
         {
-            if (!PreExecute(nameof(BookDeliveryPos))) return;
-            PostExecute(nameof(BookDeliveryPos));
+            await BookCurrentACMethodBooking();
         }
 
         /// <summary>
@@ -5113,7 +5112,7 @@ namespace gip.bso.logistics
         /// <returns>True if delivery position posting is enabled; otherwise, false.</returns>
         public bool IsEnabledBookDeliveryPos()
         {
-            return true;
+            return IsEnabledBookCurrentACMethodBooking();
         }
 
         /// <summary>
@@ -7442,7 +7441,7 @@ namespace gip.bso.logistics
                     result = IsEnabledDeleteFacilityPreBooking();
                     return true;
                 case nameof(BookDeliveryPos):
-                    BookDeliveryPos();
+                    result = BookDeliveryPos();
                     return true;
                 case nameof(IsEnabledBookDeliveryPos):
                     result = IsEnabledBookDeliveryPos();

@@ -1550,7 +1550,7 @@ namespace gip.bso.purchasing
         /// Selected property for FacilityCharge
         /// </summary>
         /// <value>The selected PreBookingAvailableQuants</value>
-        [ACPropertySelected(500, "PropertyGroupName", "en{'TODO: PreBookingAvailableQuants'}de{'TODO: PreBookingAvailableQuants'}", Description = "The quant (FacilityCharge) selected in the 'Choose quant' dialog; OK assigns it to the booking parameters.")]
+        [ACPropertySelected(500, "PropertyGroupName", "en{'Available quant'}de{'Verfügbares Quant'}", Description = "The quant (FacilityCharge) selected in the 'Choose quant' dialog; OK assigns it to the booking parameters.")]
         public FacilityCharge SelectedPreBookingAvailableQuants
         {
             get
@@ -2026,11 +2026,21 @@ namespace gip.bso.purchasing
         /// <summary>
         /// Deliveries the note ready.
         /// </summary>
-        [ACMethodInteraction(DeliveryNote.ClassName, "en{'Ready'}de{'Fertig'}", 600, false, "", Global.ACKinds.MSMethodPrePost, Description = "Placeholder: marks the delivery note as ready (currently not implemented, no logic).")]
+        [ACMethodInteraction(DeliveryNote.ClassName, "en{'Ready'}de{'Fertig'}", 600, false, "", Global.ACKinds.MSMethodPrePost, Description = "Moves the delivery note from Created to In Process.")]
         public void DeliveryNoteReady()
         {
-            if (!PreExecute("DeliveryNoteReady")) return;
-            // TODO: 
+            if (!IsEnabledDeliveryNoteReady())
+                return;
+            if (!PreExecute("DeliveryNoteReady"))
+                return;
+            MDDelivNoteState state = DatabaseApp.MDDelivNoteState
+                .FirstOrDefault(c => c.MDDelivNoteStateIndex == (short)MDDelivNoteState.DelivNoteStates.InProcess);
+            if (state != null)
+            {
+                CurrentDeliveryNote.MDDelivNoteState = state;
+                ACSaveChanges();
+                OnPropertyChanged(nameof(CurrentDeliveryNote));
+            }
             PostExecute("DeliveryNoteReady");
         }
 
@@ -2040,18 +2050,22 @@ namespace gip.bso.purchasing
         /// <returns><c>true</c> if [is enabled delivery note ready]; otherwise, <c>false</c>.</returns>
         public bool IsEnabledDeliveryNoteReady()
         {
-            // TODO: 
-            return true;
+            return CurrentDeliveryNote != null
+                && CurrentDeliveryNote.MDDelivNoteState != null
+                && CurrentDeliveryNote.MDDelivNoteState.DelivNoteState == MDDelivNoteState.DelivNoteStates.Created;
         }
 
         /// <summary>
-        /// Delivereds this instance.
+        /// Marks the delivery note as delivered by completing it.
         /// </summary>
-        [ACMethodCommand(DeliveryNote.ClassName, "en{'Set Deliverd'}de{'Geliefert setzen'}", 601, true, Global.ACKinds.MSMethodPrePost, Description = "Placeholder: marks the delivery note as delivered (currently not implemented, no logic).")]
+        [ACMethodCommand(DeliveryNote.ClassName, "en{'Set Delivered'}de{'Geliefert setzen'}", 601, true, Global.ACKinds.MSMethodPrePost, Description = "Completes the delivery note (same as Finish), which sets its state to Completed and completes its order positions.")]
         public void Delivered()
         {
-            if (!PreExecute("Delivered")) return;
-            // TODO: 
+            if (!IsEnabledDelivered())
+                return;
+            if (!PreExecute("Delivered"))
+                return;
+            CompleteInDeliveryNote();
             PostExecute("Delivered");
         }
 
@@ -2061,8 +2075,7 @@ namespace gip.bso.purchasing
         /// <returns><c>true</c> if [is enabled delivered]; otherwise, <c>false</c>.</returns>
         public bool IsEnabledDelivered()
         {
-            // TODO: 
-            return true;
+            return IsEnabledCompleteInDeliveryNote();
         }
 
         [ACMethodCommand(DeliveryNote.ClassName, "en{'Cancel Delivery Note'}de{'Storniere Lieferschein'}", (short)MISort.Cancel, Description = "Cancels the delivery note: cancels the pre-bookings, posts the cancellation bookings for every position and sets the state to Cancelled when all assigned positions are cancelled.")]
@@ -2575,7 +2588,7 @@ namespace gip.bso.purchasing
         {
             if (CurrentDeliveryNotePos == null
                 || CurrentDeliveryNotePos.InOrderPos == null
-                || FacilityPreBookingList.Any())
+                || (FacilityPreBookingList != null && FacilityPreBookingList.Any()))
                 return false;
             return true;
         }
@@ -2606,16 +2619,15 @@ namespace gip.bso.purchasing
             return CurrentFacilityPreBooking != null;
         }
 
-        [ACMethodInteraction("FacilityPreBooking", "en{'Post Item'}de{'Buche Position'}", (short)MISort.New, true, "SelectedFacilityPreBooking", Global.ACKinds.MSMethodPrePost, Description = "Placeholder: posts the selected position (currently not implemented, no logic).")]
-        public virtual void BookDeliveryPos()
+        [ACMethodInteraction("FacilityPreBooking", "en{'Post Item'}de{'Buche Position'}", (short)MISort.New, true, "SelectedFacilityPreBooking", Global.ACKinds.MSMethodPrePost, Description = "Posts the current pre-booking of the delivery note position.")]
+        public virtual async Task BookDeliveryPos()
         {
-            if (!PreExecute("BookDeliveryPos")) return;
-            PostExecute("BookDeliveryPos");
+            await BookCurrentACMethodBooking();
         }
 
         public bool IsEnabledBookDeliveryPos()
         {
-            return true;
+            return IsEnabledBookCurrentACMethodBooking();
         }
 
         [ACMethodInteraction("FacilityPreBooking", "en{'Post'}de{'Buchen'}", (short)MISort.New, true, "SelectedFacilityPreBooking", Global.ACKinds.MSMethodPrePost, Description = "Posts the current pre-booking as stock inward movement via the FacilityManager, sets the order position state to Completed (or Cancelled for cancellation bookings) and deletes the pre-booking.")]
@@ -3233,7 +3245,7 @@ namespace gip.bso.purchasing
                     result = IsEnabledDeleteFacilityPreBooking();
                     return true;
                 case nameof(BookDeliveryPos):
-                    BookDeliveryPos();
+                    result = BookDeliveryPos();
                     return true;
                 case nameof(IsEnabledBookDeliveryPos):
                     result = IsEnabledBookDeliveryPos();

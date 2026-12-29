@@ -350,7 +350,7 @@ namespace gip.bso.logistics
         /// <summary>
         /// Opens the tour plan dialog for the tour plan selected in the assigned list.
         /// </summary>
-        [ACMethodInteraction(Tourplan.ClassName, "en{'Show Tourplan'}de{'Lieferschein anzeigen'}", 642, false, "SelectedTourplan", Description = @"Opens the tour plan dialog (ShowDialogOrder) for the tour plan selected in the assigned tour plan list.")]
+        [ACMethodInteraction(Tourplan.ClassName, "en{'Show Tourplan'}de{'Tourplan anzeigen'}", 642, false, "SelectedTourplan", Description = @"Opens the tour plan dialog (ShowDialogOrder) for the tour plan selected in the assigned tour plan list.")]
         public void NavigateToATourplan()
         {
             if (!IsEnabledNavigateToATourplan())
@@ -366,7 +366,7 @@ namespace gip.bso.logistics
         /// <summary>
         /// Opens the tour plan dialog for the tour plan selected in the unassigned list.
         /// </summary>
-        [ACMethodInteraction("UnAssignedTourplan", "en{'Show Tourplan'}de{'Lieferschein anzeigen'}", 643, false, "SelectedUnAssignedTourplan", Description = @"Opens the tour plan dialog (ShowDialogOrder) for the tour plan selected in the unassigned tour plan list.")]
+        [ACMethodInteraction("UnAssignedTourplan", "en{'Show Tourplan'}de{'Tourplan anzeigen'}", 643, false, "SelectedUnAssignedTourplan", Description = @"Opens the tour plan dialog (ShowDialogOrder) for the tour plan selected in the unassigned tour plan list.")]
         public void NavigateToUTourplan()
         {
             if (!IsEnabledNavigateToUTourplan())
@@ -376,7 +376,7 @@ namespace gip.bso.logistics
 
         public bool IsEnabledNavigateToUTourplan()
         {
-            return SelectedUnAssignedPicking != null;
+            return SelectedUnAssignedTourplan != null;
         }
 
         private void NavigateToTourplan(Tourplan Tourplan)

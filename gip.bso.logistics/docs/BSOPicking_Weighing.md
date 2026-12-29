@@ -25,9 +25,9 @@ The **Weighings** view shows:
 |---|---|
 | Scale selection | Combo box with the available vehicle scales (**Vehicle scale**) |
 | Weighing list | Weighings of the selected picking position: weighing no., weight, weighing state, start/end date, identification no., created/updated by |
-| Manual weight | Input field **Weight manually** with button **Weight manuell** |
+| Manual weight | Input field **Weight manually** with button **Weight manual** |
 
-Buttons: **Register Weight**, **Weight manuell**.
+Buttons: **Register Weight**, **Weight manual**.
 
 ## Step-by-step tasks
 
@@ -44,7 +44,7 @@ Buttons: **Register Weight**, **Weight manuell**.
 
 1. Select the picking position.
 2. Enter the weight in the **Weight manually** field.
-3. Click **Weight manuell**. A weighing record with this weight is created for the position and
+3. Click **Weight manual**. A weighing record with this weight is created for the position and
    saved immediately. The input field is reset to zero.
 
 ## Field reference

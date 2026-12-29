@@ -255,7 +255,7 @@ namespace gip.bso.facility
             "Corrects the cost rates of all charges (booking type CorrectionCostRateAll) via ACFacilityManager.BookFacility().")]
         public void CorrectionCostRateAll()
         {
-            //TODO: CurrentBookingParameter.BookingType = ACFacilityManager.DefaultMDFacilityBookingType(MDFacilityBookingType.FacitlityBookingType.CorrectionCostRateAll);
+            CurrentBookingParameter.BookingType = GlobalApp.FacilityBookingType.CorrectionCostRateAll;
             ACFacilityManager.BookFacility(CurrentBookingParameter, this.DatabaseApp);
         }
 
@@ -276,7 +276,7 @@ namespace gip.bso.facility
             "Corrects the cost rate of the definite material selected in the booking parameters (booking type CorrectionCostRateMaterial) via ACFacilityManager.BookFacility().")]
         public void CorrectionCostRateMaterial()
         {
-            //TODO: CurrentBookingParameter.BookingType = ACFacilityManager.DefaultMDFacilityBookingType(MDFacilityBookingType.FacitlityBookingType.CorrectionCostRateMaterial);
+            CurrentBookingParameter.BookingType = GlobalApp.FacilityBookingType.CorrectionCostRateMaterial;
             ACFacilityManager.BookFacility(CurrentBookingParameter, this.DatabaseApp);
         }
 

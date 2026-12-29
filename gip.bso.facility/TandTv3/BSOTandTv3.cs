@@ -1483,15 +1483,26 @@ namespace gip.bso.facility
             }
         }
 
-        [ACMethodInteraction("DeliveryNoteTypeList", "en{'Show LabOrder'}de{'Zeige Laborauftrag'}", 50, false, Description = "Shows the lab order info for the selected delivery note position (currently not implemented - method body is empty).")]
+        [ACMethodInteraction("DeliveryNoteTypeList", "en{'Show LabOrder'}de{'Zeige Laborauftrag'}", 50, false, Description = "Selects the tracking mix point and the item with lab order that belongs to the selected delivery note position, so the lab orders and results are shown in the laboratory tab.")]
         public virtual void ShowLaborInfoForDn()
         {
-            if (IsEnabledShowLaborInfoForDn())
-            {
-                //TandTv3StepItem stepItem = StepItemList.FirstOrDefault(c => c.PrimaryKeyID == SelectedDeliveryNote.DeliveryNotePosID);// DatabaseApp.DeliveryNotePos.Where(x => x.DeliveryNotePosID == SelectedDeliveryNote.DeliveryNotePosID).FirstOrDefault();
-                //LoadLabOrderList(stepItem);
-                //ShowDialog(this, "LabOrder");
-            }
+            if (!IsEnabledShowLaborInfoForDn() || Result == null)
+                return;
+
+            Guid deliveryNotePosID = SelectedDeliveryNote.DeliveryNotePosID;
+            DeliveryNotePos deliveryNotePos = DatabaseApp.DeliveryNotePos.FirstOrDefault(c => c.DeliveryNotePosID == deliveryNotePosID);
+            if (deliveryNotePos == null || !deliveryNotePos.InOrderPosID.HasValue)
+                return;
+
+            Guid inOrderPosID = deliveryNotePos.InOrderPosID.Value;
+            TandTv3Point mixPoint = Result.MixPoints.FirstOrDefault(c => c.ItemsWithLabOrder.Any(i => i.ID == inOrderPosID));
+            if (mixPoint == null)
+                return;
+
+            SelectedTandTMixPoint = mixPoint;
+            MixPointLabOrder labOrderItem = mixPoint.ItemsWithLabOrder.FirstOrDefault(i => i.ID == inOrderPosID);
+            if (labOrderItem != null)
+                SelectedACObjectWithLabOrder = labOrderItem;
         }
 
         public bool IsEnabledShowLaborInfoForDn()

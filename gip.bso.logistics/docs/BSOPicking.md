@@ -70,7 +70,7 @@ The **Picking Pos** tab contains:
 | **Booking** | Booking list of the position with **New Posting**, **Cancel Posting**, **Delete Posting**, **Post Item**, **Post**, **Post All**; the booking form switches between **BookingInward**, **BookingOutward** and **BookingRelocation** layouts depending on the picking type |
 | **Booking history** | Posted bookings with details (booking no., type, outward/inward bin, lot, quantity, movement reason) |
 | **Reservation** | Facility reservations of the position (child component *Facility Reservation*) |
-| **Weighings** | Weighings of the position: scale selection, **Register Weight**, **Weight manuell** |
+| **Weighings** | Weighings of the position: scale selection, **Register Weight**, **Weight manual** |
 
 The **Booking** form offers, depending on direction: **Choose facility** (inward/outward),
 **Choose quant**, **New Lot**, **Show Lot**, quantity, split no. and unit.
@@ -172,7 +172,7 @@ options restrict the bin lists to bins that actually contain the material.
 1. Select the **Scale** and the picking position.
 2. **Register Weight** records a weight from the connected scale (an error message
    appears if the scale is not connected).
-3. **Weight manuell** — enter the weight manually and record it as a weighing of the
+3. **Weight manual** — enter the weight manually and record it as a weighing of the
    position.
 
 ## Lab orders and visitor voucher

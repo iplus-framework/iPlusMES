@@ -745,7 +745,7 @@ namespace gip.bso.logistics
         #region Dialog New DeliveryNote
         public VBDialogResult DialogResult { get; set; }
 
-        [ACMethodInfo("Dialog", "en{'New Vistor'}de{'Neuer Besucher'}", (short)MISort.QueryPrintDlg, Description =
+        [ACMethodInfo("Dialog", "en{'New Visitor'}de{'Neuer Besucher'}", (short)MISort.QueryPrintDlg, Description =
                          "Opens the visitor dialog for a quick registration: creates a new visitor, shows the dialog and returns the result.")]
         public async Task<VBDialogResult> ShowDialogNewVisitor()
         {

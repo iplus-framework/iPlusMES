@@ -23,6 +23,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using Microsoft.EntityFrameworkCore;
 
 namespace gip.bso.facility
 {
@@ -36,7 +37,7 @@ namespace gip.bso.facility
     /// The New() method clears the booking parameters (ClearBookingData) and sets the state to "New"; it does not create a database record.
     /// Each command method (FacilityStockCorrection, MaterialZero, FacilityZero, ChangeUnit, MatchingWeightWithQuantityAll, MatchingWeightWithQuantityMaterial, MatchingStockAll, MatchingStockFacility, MatchingMaterialInwardFacilityChargeAll, MatchingStockMaterialMaterial, CorrectionCostRateAll, CorrectionCostRateMaterial) executes a facility booking with the current booking parameters via ACFacilityManager.BookFacility().
     /// Each command has a corresponding IsEnabled...() method which returns the enabled state of the current booking parameters (CurrentBookingParameter.IsEnabled()).
-    /// NewChargeNo() and NewSplitChargeNo() are placeholders without implementation.
+    /// NewChargeNo() creates a new lot with a generated lot number for the quant; NewSplitChargeNo() generates the next free split number.
     /// The Load method updates the CurrentFacilityCharge object with fresh database data if another user has made changes in the background.
     /// Visit the https://github.com/search?q=org%3Aiplus-framework%20BSOFacilityCorrection&amp;type=code on github to read the source code and get a full understanding, or use the github MCP API and search for the class name.
     /// </summary>
@@ -50,7 +51,7 @@ namespace gip.bso.facility
         The New() method clears the booking parameters (ClearBookingData) and sets the state to 'New'; it does not create a database record.
         Each command method (FacilityStockCorrection, MaterialZero, FacilityZero, ChangeUnit, MatchingWeightWithQuantityAll, MatchingWeightWithQuantityMaterial, MatchingStockAll, MatchingStockFacility, MatchingMaterialInwardFacilityChargeAll, MatchingStockMaterialMaterial, CorrectionCostRateAll, CorrectionCostRateMaterial) executes a facility booking with the current booking parameters via ACFacilityManager.BookFacility().
         Each command has a corresponding IsEnabled...() method which returns the enabled state of the current booking parameters (CurrentBookingParameter.IsEnabled()).
-        NewChargeNo() and NewSplitChargeNo() are placeholders without implementation.
+        NewChargeNo() creates a new lot with a generated lot number for the quant; NewSplitChargeNo() generates the next free split number.
         The Load method updates the CurrentFacilityCharge object with fresh database data if another user has made changes in the background.
         Visit the https://github.com/search?q=org%3Aiplus-framework%20BSOFacilityCorrection&type=code on github to read the source code and get a full understanding, or use the github MCP API and search for the class name.
         ")]
@@ -254,7 +255,7 @@ namespace gip.bso.facility
             "Executes the 'Change storage unit' booking with the current booking parameters via ACFacilityManager.BookFacility(). Converts the quantity of the selected charge into another storage unit.")]
         public void ChangeUnit()
         {
-            //TODO: CurrentBookingParameter.BookingType = ACFacilityManager.DefaultMDFacilityBookingType(MDFacilityBookingType.FacitlityBookingType.ChangeStorageUnit);
+            CurrentBookingParameter.BookingType = GlobalApp.FacilityBookingType.ChangeStorageUnit;
             ACFacilityManager.BookFacility(CurrentBookingParameter, this.DatabaseApp);
         }
 
@@ -277,7 +278,7 @@ namespace gip.bso.facility
             "Executes a stock correction booking with the current booking parameters via ACFacilityManager.BookFacility(). Corrects the stock of the selected charge/material to the entered target quantity.")]
         public void FacilityStockCorrection()
         {
-            //TODO: CurrentBookingParameter.BookingType = ACFacilityManager.DefaultMDFacilityBookingType(MDFacilityBookingType.FacitlityBookingType.StockCorrection);
+            CurrentBookingParameter.BookingType = GlobalApp.FacilityBookingType.StockCorrection;
             ACFacilityManager.BookFacility(CurrentBookingParameter, this.DatabaseApp);
         }
         /// <summary>
@@ -296,7 +297,7 @@ namespace gip.bso.facility
             "Books the stock of the selected material to zero (booking type ZeroStock_Facility_BulkMaterial) via ACFacilityManager.BookFacility(). All charges of this material are set to zero stock.")]
         public void MaterialZero()
         {
-            //TODO: CurrentBookingParameter.BookingType = ACFacilityManager.DefaultMDFacilityBookingType(MDFacilityBookingType.FacitlityBookingType.ZeroStock_Facility_BulkMaterial);
+            CurrentBookingParameter.BookingType = GlobalApp.FacilityBookingType.ZeroStock_Facility_BulkMaterial;
             ACFacilityManager.BookFacility(CurrentBookingParameter, this.DatabaseApp);
         }
         /// <summary>
@@ -315,7 +316,7 @@ namespace gip.bso.facility
             "Books the stock of the selected storage bin charge to zero (booking type ZeroStock_FacilityCharge) via ACFacilityManager.BookFacility().")]
         public void FacilityZero()
         {
-            //TODO: CurrentBookingParameter.BookingType = ACFacilityManager.DefaultMDFacilityBookingType(MDFacilityBookingType.FacitlityBookingType.ZeroStock_FacilityCharge);
+            CurrentBookingParameter.BookingType = GlobalApp.FacilityBookingType.ZeroStock_FacilityCharge;
             ACFacilityManager.BookFacility(CurrentBookingParameter, this.DatabaseApp);
         }
         /// <summary>
@@ -336,7 +337,7 @@ namespace gip.bso.facility
             "Runs the complete adjustment of quantities with weights for all charges (booking type MatchingFacilityChargeQuantitiesAll) via ACFacilityManager.BookFacility().")]
         public void MatchingWeightWithQuantityAll()
         {
-            //TODO: CurrentBookingParameter.BookingType = ACFacilityManager.DefaultMDFacilityBookingType(MDFacilityBookingType.FacitlityBookingType.MatchingFacilityChargeQuantitiesAll);
+            CurrentBookingParameter.BookingType = GlobalApp.FacilityBookingType.MatchingFacilityChargeQuantitiesAll;
             ACFacilityManager.BookFacility(CurrentBookingParameter, this.DatabaseApp);
         }
 
@@ -353,10 +354,10 @@ namespace gip.bso.facility
         /// Runs the quantity/weight adjustment for the selected material.
         /// </summary>
         [ACMethodCommand("BookingParameter", "en{'Completeadjustment Quantity with Weight Material'}de{'Abgleich Menge mit Gewicht Material'}", 706, true, Description =
-            "Runs the quantity/weight adjustment for the selected material (booking type MatchingFacilityChargeQuantites) via ACFacilityManager.BookFacility().")]
+            "Runs the quantity/weight adjustment for the selected material (booking type MatchingFacilityChargeQuantities) via ACFacilityManager.BookFacility().")]
         public void MatchingWeightWithQuantityMaterial()
         {
-            //TODO: CurrentBookingParameter.BookingType = ACFacilityManager.DefaultMDFacilityBookingType(MDFacilityBookingType.FacitlityBookingType.MatchingFacilityChargeQuantites);
+            CurrentBookingParameter.BookingType = GlobalApp.FacilityBookingType.MatchingFacilityChargeQuantities;
             ACFacilityManager.BookFacility(CurrentBookingParameter, this.DatabaseApp);
         }
 
@@ -376,7 +377,7 @@ namespace gip.bso.facility
             "Runs the stock adjustment for all storage bins (booking type MatchingFacilityStockAll) via ACFacilityManager.BookFacility().")]
         public void MatchingStockAll()
         {
-            //TODO: CurrentBookingParameter.BookingType = ACFacilityManager.DefaultMDFacilityBookingType(MDFacilityBookingType.FacitlityBookingType.MatchingFacilityStockAll);
+            CurrentBookingParameter.BookingType = GlobalApp.FacilityBookingType.MatchingFacilityStockAll;
             ACFacilityManager.BookFacility(CurrentBookingParameter, this.DatabaseApp);
         }
 
@@ -396,7 +397,7 @@ namespace gip.bso.facility
             "Runs the stock adjustment for the definite storage bin selected in the booking parameters (booking type MatchingFacilityStock) via ACFacilityManager.BookFacility().")]
         public void MatchingStockFacility()
         {
-            //TODO: CurrentBookingParameter.BookingType = ACFacilityManager.DefaultMDFacilityBookingType(MDFacilityBookingType.FacitlityBookingType.MatchingFacilityStock);
+            CurrentBookingParameter.BookingType = GlobalApp.FacilityBookingType.MatchingFacilityStock;
             ACFacilityManager.BookFacility(CurrentBookingParameter, this.DatabaseApp);
         }
 
@@ -414,10 +415,10 @@ namespace gip.bso.facility
         /// Runs the stock adjustment for all materials.
         /// </summary>
         [ACMethodCommand("BookingParameter", "en{'Adjustment Stock all Material'}de{'Abgleich Bestände für alle Material'}", 709, true, Description =
-            "Runs the stock adjustment for all materials (booking type MatchingCostRateMaterialInwardFacilityChargeAll) via ACFacilityManager.BookFacility().")]
+            "Runs the stock adjustment for all materials (booking type MatchingMaterialStockAll) via ACFacilityManager.BookFacility().")]
         public void MatchingMaterialInwardFacilityChargeAll()
         {
-            //TODO: CurrentBookingParameter.BookingType = ACFacilityManager.DefaultMDFacilityBookingType(MDFacilityBookingType.FacitlityBookingType.MatchingCostRateMaterialInwardFacilityChargeAll);
+            CurrentBookingParameter.BookingType = GlobalApp.FacilityBookingType.MatchingMaterialStockAll;
             ACFacilityManager.BookFacility(CurrentBookingParameter, this.DatabaseApp);
         }
 
@@ -434,10 +435,10 @@ namespace gip.bso.facility
         /// Runs the stock adjustment for a definite material.
         /// </summary>
         [ACMethodCommand("BookingParameter", "en{'Adjustment Stock definite Material'}de{'Abgleich Bestände für bestimmtes Material'}", 710, true, Description =
-            "Runs the stock adjustment for the definite material selected in the booking parameters (booking type MatchingCostRateMaterialInwardFacilityCharge) via ACFacilityManager.BookFacility().")]
+            "Runs the stock adjustment for the definite material selected in the booking parameters (booking type MatchingMaterialStock) via ACFacilityManager.BookFacility().")]
         public void MatchingStockMaterialMaterial()
         {
-            //TODO: CurrentBookingParameter.BookingType = ACFacilityManager.DefaultMDFacilityBookingType(MDFacilityBookingType.FacitlityBookingType.MatchingCostRateMaterialInwardFacilityCharge);
+            CurrentBookingParameter.BookingType = GlobalApp.FacilityBookingType.MatchingMaterialStock;
             ACFacilityManager.BookFacility(CurrentBookingParameter, this.DatabaseApp);
         }
 
@@ -460,7 +461,7 @@ namespace gip.bso.facility
             "Corrects the cost rates of all charges (booking type CorrectionCostRateAll) via ACFacilityManager.BookFacility().")]
         public void CorrectionCostRateAll()
         {
-            //TODO: CurrentBookingParameter.BookingType = ACFacilityManager.DefaultMDFacilityBookingType(MDFacilityBookingType.FacitlityBookingType.CorrectionCostRateAll);
+            CurrentBookingParameter.BookingType = GlobalApp.FacilityBookingType.CorrectionCostRateAll;
             ACFacilityManager.BookFacility(CurrentBookingParameter, this.DatabaseApp);
         }
 
@@ -481,7 +482,7 @@ namespace gip.bso.facility
             "Corrects the cost rate of the definite material selected in the booking parameters (booking type CorrectionCostRateMaterial) via ACFacilityManager.BookFacility().")]
         public void CorrectionCostRateMaterial()
         {
-            //TODO: CurrentBookingParameter.BookingType = ACFacilityManager.DefaultMDFacilityBookingType(MDFacilityBookingType.FacitlityBookingType.CorrectionCostRateMaterial);
+            CurrentBookingParameter.BookingType = GlobalApp.FacilityBookingType.CorrectionCostRateMaterial;
             ACFacilityManager.BookFacility(CurrentBookingParameter, this.DatabaseApp);
         }
 
@@ -497,11 +498,28 @@ namespace gip.bso.facility
 
 
         /// <summary>
-        /// News the charge no.
+        /// Creates a new lot with a generated lot number for the quant in the booking parameters (or the current quant) and assigns it.
         /// </summary>
         public void NewChargeNo()
         {
-            // TODO:
+            if (!IsEnabledNewChargeNo())
+                return;
+
+            FacilityCharge charge = CurrentBookingParameter?.InwardFacilityCharge ?? CurrentFacilityCharge;
+            if (charge == null || charge.Material == null)
+                return;
+            if (charge.EntityState != EntityState.Added && !ACSaveChanges())
+                return;
+
+            string secondaryKey = Root.NoManager.GetNewNo(Database, typeof(FacilityLot), FacilityLot.NoColumnName, FacilityLot.FormatNewNo, this);
+            FacilityLot lot = FacilityLot.NewACObject(DatabaseApp, charge, secondaryKey);
+            lot.Material = charge.Material;
+            DatabaseApp.FacilityLot.Add(lot);
+            charge.FacilityLot = lot;
+            if (CurrentBookingParameter != null)
+                CurrentBookingParameter.InwardFacilityLot = lot;
+            OnPropertyChanged(nameof(CurrentFacilityCharge));
+            OnPropertyChanged("CurrentBookingParameter");
         }
 
         /// <summary>
@@ -510,15 +528,29 @@ namespace gip.bso.facility
         /// <returns><c>true</c> if [is enabled new charge no]; otherwise, <c>false</c>.</returns>
         public bool IsEnabledNewChargeNo()
         {
-            return true;
+            FacilityCharge charge = CurrentBookingParameter?.InwardFacilityCharge ?? CurrentFacilityCharge;
+            return charge != null && charge.Material != null;
         }
 
         /// <summary>
-        /// News the split charge no.
+        /// Generates the next free split number for the quant in the booking parameters and writes it to InwardSplitNo.
         /// </summary>
         public void NewSplitChargeNo()
         {
-            //CurrentBookingParameter.InwardFacilityCharge.FacilityLot.LotNo = ACFacilityManager.GenerateSplitChargeNo(CurrentBookingParameter.InwardFacilityCharge);
+            if (!IsEnabledNewSplitChargeNo())
+                return;
+
+            FacilityCharge charge = CurrentBookingParameter?.OutwardFacilityCharge ?? CurrentBookingParameter?.InwardFacilityCharge ?? CurrentFacilityCharge;
+            if (charge == null)
+                return;
+
+            int splitNo;
+            if (charge.FacilityLotID.HasValue)
+                splitNo = (DatabaseApp.FacilityCharge.Where(c => c.FacilityLotID == charge.FacilityLotID).Max(c => (int?)c.SplitNo) ?? 0) + 1;
+            else
+                splitNo = (DatabaseApp.FacilityCharge.Where(c => c.MaterialID == charge.MaterialID && c.FacilityID == charge.FacilityID && !c.NotAvailable).Max(c => (int?)c.SplitNo) ?? 0) + 1;
+            CurrentBookingParameter.InwardSplitNo = splitNo;
+            OnPropertyChanged("CurrentBookingParameter");
         }
 
         /// <summary>
@@ -527,7 +559,7 @@ namespace gip.bso.facility
         /// <returns><c>true</c> if [is enabled new split charge no]; otherwise, <c>false</c>.</returns>
         public bool IsEnabledNewSplitChargeNo()
         {
-            return CurrentBookingParameter.InwardFacilityCharge != null;
+            return (CurrentBookingParameter?.OutwardFacilityCharge ?? CurrentBookingParameter?.InwardFacilityCharge ?? CurrentFacilityCharge) != null;
         }
 
         #endregion

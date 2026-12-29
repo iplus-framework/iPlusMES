@@ -280,7 +280,7 @@ namespace gip.bso.facility
             "Runs the complete adjustment of quantities with weights for all charges (booking type MatchingFacilityChargeQuantitiesAll) via ACFacilityManager.BookFacility().")]
         public void MatchingWeightWithQuantityAll()
         {
-            //TODO: CurrentBookingParameter.BookingType = ACFacilityManager.DefaultMDFacilityBookingType(MDFacilityBookingType.FacitlityBookingType.MatchingFacilityChargeQuantitiesAll);
+            CurrentBookingParameter.BookingType = GlobalApp.FacilityBookingType.MatchingFacilityChargeQuantitiesAll;
             ACFacilityManager.BookFacility(CurrentBookingParameter, this.DatabaseApp);
         }
 
@@ -297,10 +297,10 @@ namespace gip.bso.facility
         /// Runs the quantity/weight adjustment for the selected material.
         /// </summary>
         [ACMethodCommand("BookingParameter", "en{'Adjustment Quantity with Weight'}de{'Abgleich Menge mit Gewicht'}", 702, true, Description =
-            "Runs the quantity/weight adjustment for the selected material (booking type MatchingFacilityChargeQuantites) via ACFacilityManager.BookFacility().")]
+            "Runs the quantity/weight adjustment for the selected material (booking type MatchingFacilityChargeQuantities) via ACFacilityManager.BookFacility().")]
         public void MatchingWeightWithQuantityMaterial()
         {
-            //TODO: CurrentBookingParameter.BookingType = ACFacilityManager.DefaultMDFacilityBookingType(MDFacilityBookingType.FacitlityBookingType.MatchingFacilityChargeQuantites);
+            CurrentBookingParameter.BookingType = GlobalApp.FacilityBookingType.MatchingFacilityChargeQuantities;
             ACFacilityManager.BookFacility(CurrentBookingParameter, this.DatabaseApp);
         }
 
@@ -317,10 +317,10 @@ namespace gip.bso.facility
         /// Runs the stock adjustment for all storage bins.
         /// </summary>
         [ACMethodCommand("BookingParameter", "en{'Adjustment all Facilitylocation'}de{'Abgleich alle Lagerplätze'}", 703, true, Description =
-            "Runs the stock adjustment for all storage bins (booking type MatchingFacilityInwardFacilityChargeAll) via ACFacilityManager.BookFacility().")]
+            "Runs the stock adjustment for all storage bins (booking type MatchingFacilityStockAll) via ACFacilityManager.BookFacility().")]
         public void MatchingStockAll()
         {
-            //TODO: CurrentBookingParameter.BookingType = ACFacilityManager.DefaultMDFacilityBookingType(MDFacilityBookingType.FacitlityBookingType.MatchingFacilityInwardFacilityChargeAll);
+            CurrentBookingParameter.BookingType = GlobalApp.FacilityBookingType.MatchingFacilityStockAll;
             ACFacilityManager.BookFacility(CurrentBookingParameter, this.DatabaseApp);
         }
 
@@ -337,10 +337,10 @@ namespace gip.bso.facility
         /// Runs the stock adjustment for a definite storage bin.
         /// </summary>
         [ACMethodCommand("BookingParameter", "en{'Adjustment definite Facilitylocation'}de{'Abgleich bestimmter Lagerplatz'}", 704, true, Description =
-            "Runs the stock adjustment for the definite storage bin selected in the booking parameters (booking type MatchingFacilityInwardFacilityChargeOneFacility) via ACFacilityManager.BookFacility().")]
+            "Runs the stock adjustment for the definite storage bin selected in the booking parameters (booking type MatchingFacilityStock) via ACFacilityManager.BookFacility().")]
         public void MatchingStockFacility()
         {
-            //TODO: CurrentBookingParameter.BookingType = ACFacilityManager.DefaultMDFacilityBookingType(MDFacilityBookingType.FacitlityBookingType.MatchingFacilityInwardFacilityChargeOneFacility);
+            CurrentBookingParameter.BookingType = GlobalApp.FacilityBookingType.MatchingFacilityStock;
             ACFacilityManager.BookFacility(CurrentBookingParameter, this.DatabaseApp);
         }
 
@@ -357,10 +357,10 @@ namespace gip.bso.facility
         /// Runs the stock adjustment for all materials.
         /// </summary>
         [ACMethodCommand("BookingParameter", "en{'Adjustment Stock'}de{'Abgleich Bestände'}", 705, true, Description =
-            "Runs the stock adjustment for all materials (booking type MatchingMaterialInwardFacilityChargeAll) via ACFacilityManager.BookFacility().")]
+            "Runs the stock adjustment for all materials (booking type MatchingMaterialStockAll) via ACFacilityManager.BookFacility().")]
         public void MatchingMaterialInwardFacilityChargeAll()
         {
-            //TODO: CurrentBookingParameter.BookingType = ACFacilityManager.DefaultMDFacilityBookingType(MDFacilityBookingType.FacitlityBookingType.MatchingMaterialInwardFacilityChargeAll);
+            CurrentBookingParameter.BookingType = GlobalApp.FacilityBookingType.MatchingMaterialStockAll;
             ACFacilityManager.BookFacility(CurrentBookingParameter, this.DatabaseApp);
         }
 
@@ -377,10 +377,10 @@ namespace gip.bso.facility
         /// Runs the stock adjustment for a definite material.
         /// </summary>
         [ACMethodCommand("BookingParameter", "en{'Adjustment Stock definite Material'}de{'Abgleich Bestände bestimmtes Material'}", 706, true, Description =
-            "Runs the stock adjustment for the definite material selected in the booking parameters (booking type MatchingMaterialInwardFacilityChargeOneMaterial) via ACFacilityManager.BookFacility().")]
+            "Runs the stock adjustment for the definite material selected in the booking parameters (booking type MatchingMaterialStock) via ACFacilityManager.BookFacility().")]
         public void MatchingStockMaterialMaterial()
         {
-            //TODO: CurrentBookingParameter.BookingType = ACFacilityManager.DefaultMDFacilityBookingType(MDFacilityBookingType.FacitlityBookingType.MatchingMaterialInwardFacilityChargeOneMaterial);
+            CurrentBookingParameter.BookingType = GlobalApp.FacilityBookingType.MatchingMaterialStock;
             ACFacilityManager.BookFacility(CurrentBookingParameter, this.DatabaseApp);
         }
 

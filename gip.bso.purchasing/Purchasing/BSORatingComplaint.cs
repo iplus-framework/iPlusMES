@@ -430,12 +430,13 @@ namespace gip.bso.purchasing
         public void New()
         {
             if (!PreExecute("New")) return;
+            if (FilterRating == null)
+                return;
             CurrentRatingComplaint = RatingComplaint.NewACObject(DatabaseApp, null);
-            if (FilterRating != null)
-            {
-                CurrentRatingComplaint.Rating = FilterRating;
-            }
-            FilterRating.RatingComplaint_Rating.Add(CurrentRatingComplaint);
+            CurrentRatingComplaint.Rating = FilterRating;
+            DatabaseApp.RatingComplaint.Add(CurrentRatingComplaint);
+            if (FilterRating.RatingComplaint_Rating != null)
+                FilterRating.RatingComplaint_Rating.Add(CurrentRatingComplaint);
             OnPropertyChanged("RatingComplaintList");
             PostExecute("New");
 
@@ -447,7 +448,7 @@ namespace gip.bso.purchasing
         /// <returns><c>true</c> if [is enabled new]; otherwise, <c>false</c>.</returns>
         public bool IsEnabledNew()
         {
-            return true;
+            return FilterRating != null;
         }
 
         /// <summary>
@@ -457,13 +458,16 @@ namespace gip.bso.purchasing
         public void Delete()
         {
             if (!PreExecute("Delete")) return;
+            if (CurrentRatingComplaint == null)
+                return;
             Msg msg = CurrentRatingComplaint.DeleteACObject(DatabaseApp, true);
             if (msg != null)
             {
                 Messages.MsgAsync(msg);
                 return;
             }
-            FilterRating.RatingComplaint_Rating.Remove(CurrentRatingComplaint);
+            if (FilterRating != null && FilterRating.RatingComplaint_Rating != null)
+                FilterRating.RatingComplaint_Rating.Remove(CurrentRatingComplaint);
             OnPropertyChanged("RatingComplaintList");
             PostExecute("Delete");
         }
@@ -835,7 +839,7 @@ namespace gip.bso.purchasing
                 case nameof(Search):
                     return new string[] { nameof(InitState) };
                 case nameof(IsEnabledNew):
-                    return new string[] { nameof(InitState) };
+                    return new string[] { nameof(InitState), nameof(FilterRating) };
                 #endregion
 
                 #region Load

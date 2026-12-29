@@ -1006,7 +1006,7 @@ namespace gip.bso.manufacturing
 
         #endregion
 
-        [ACMethodInteraction("", "en{'Correct posting'}de{'Korrekte Buchung'}", 660, true, nameof(SelectedOutwardFacilityBookingCharge), Description = @"Corrects an already posted outward booking: creates a new planned booking for the quant of the selected booking charge and, if the quant stock is consumed, offers to set the quant to not available.")]
+        [ACMethodInteraction("", "en{'Correct posting'}de{'Korrigiere Buchung'}", 660, true, nameof(SelectedOutwardFacilityBookingCharge), Description = @"Corrects an already posted outward booking: creates a new planned booking for the quant of the selected booking charge and, if the quant stock is consumed, offers to set the quant to not available.")]
         public async void CorrectBooking()
         {
             if (SelectedOutwardFacilityBookingCharge == null)

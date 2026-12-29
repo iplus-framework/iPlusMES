@@ -1170,9 +1170,9 @@ namespace gip.bso.manufacturing
         #region  #region BSO->ACMethod->Fullfilment
 
         /// <summary>
-        /// Source Property: FilterFullfilmentInOrder
+        /// Source Property: FilterFullfilmentProdOrderPartslist
         /// </summary>
-        [ACMethodInfo(nameof(FilterFullfilmentInOrder), ConstApp.Search, 999, Description = "Reloads the FulfillmentProdOrderPartslistList filtered by the selected materials (PlaningMaterialFilterList) and planning days (PlanningDateFilterList).")]
+        [ACMethodInfo(nameof(FilterFullfilmentProdOrderPartslist), ConstApp.Search, 999, Description = "Reloads the FulfillmentProdOrderPartslistList filtered by the selected materials (PlaningMaterialFilterList) and planning days (PlanningDateFilterList).")]
         public void FilterFullfilmentProdOrderPartslist()
         {
             if (!IsEnabledFilterFullfilmentProdOrderPartslist())
@@ -1231,7 +1231,7 @@ namespace gip.bso.manufacturing
         }
 
         [ACMethodInfo("ActivatePlanning", "en{'Activate Planning'}de{'Planung aktivieren'}", 101, Description = "Asks for confirmation (Question50098) and activates the current planning in a background worker: production orders are created from the planning proposals.")]
-        public async void ActivatePlanning()
+        public async Task ActivatePlanning()
         {
             if (!IsEnabledActivatePlanning())
                 return;

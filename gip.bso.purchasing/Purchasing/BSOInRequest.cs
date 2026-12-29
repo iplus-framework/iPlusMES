@@ -420,12 +420,14 @@ namespace gip.bso.purchasing
         /// Gets the current contractual partner address.
         /// </summary>
         /// <value>The current contractual partner address.</value>
-        [ACPropertyCurrent(612, "ContractualPartnerAddress", Description = "Gets the address of the contractual partner of the current inquiry. Currently always returns null (not implemented).")]
+        [ACPropertyCurrent(612, "ContractualPartnerAddress", Description = "Gets the address of the contractual partner of the current inquiry (the billing address of the inquiry).")]
         public CompanyAddress CurrentContractualPartnerAddress
         {
             get
             {
-                return null;
+                if (CurrentInRequest == null)
+                    return null;
+                return CurrentInRequest.BillingCompanyAddress ?? CurrentInRequest.DeliveryCompanyAddress;
             }
         }
 

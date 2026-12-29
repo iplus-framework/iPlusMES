@@ -47,5 +47,5 @@ for planning purposes.
 The metadata of this business object is exposed through the iPlus MCP Server
 (`get_type_infos`, `get_method_info`, `execute_acurl_command`). The class-level `<summary>` of
 `BSOTourManagement` contains the usage recipe. Relevant members: `CurrentFromDate`,
-`CurrentToDate`, `MovePrevWeek()`, `MoveNextWeek()`. Note that `MovePrevWeek`/`MoveNextWeek` are
-currently placeholders without implementation.
+`CurrentToDate`, `MovePrevWeek()`, `MoveNextWeek()`. `MovePrevWeek`/`MoveNextWeek` shift the
+displayed date range by one week (7 days).

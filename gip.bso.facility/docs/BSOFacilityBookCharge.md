@@ -224,5 +224,5 @@ Booking quantities are set on the `CurrentBookParam...` properties
 `CurrentBookParamReassignMat.InwardMaterial`,
 `CurrentBookParamReassignLot.InwardFacilityLot`,
 `CurrentBookParamChangeExpirationDate.ExpirationDate`) before calling the
-corresponding booking method. `Delete()` is currently a no-op — quants are not
-deleted by this BSO.
+corresponding booking method. `Delete()` deletes the current quant (and its dependent
+bookings/inventory positions) through the entity deletion logic.

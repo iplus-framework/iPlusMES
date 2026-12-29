@@ -48,7 +48,8 @@ Dialogs:
 ## Searching and filtering orders
 
 1. Enter a search string in the search field of the **Explorer** and click **Search**.
-2. Restrict the list with the **Order state** combo box (default: *Maintenance needed*).
+2. Restrict the list with the **Order state** combo box (default: *Maintenance needed*)
+   or pick an **Order date** to show orders created on that date.
 3. Click **Choose Object** to filter by a **facility** or a **technical component**;
    confirm with **OK**. **Clear Object** removes the filter again.
 4. Use the checkboxes **My tasks**, **My default tasks** or **Outsourced tasks** to

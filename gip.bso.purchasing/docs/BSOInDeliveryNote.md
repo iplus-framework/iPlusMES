@@ -77,7 +77,8 @@ On the **Posting** tab, with a position selected:
    * The checkbox **Only show bins with material** restricts the bin list to bins that
      already contain the material.
 3. Click **Post** to post this pre-booking (stock inward movement), or **Post all** to post
-   all pre-bookings of the position. **Post Item** is a placeholder without function.
+   all pre-bookings of the position. **Post Item** posts the current pre-booking of the
+   selected delivery note position.
 4. **Delete Posting** removes the current pre-booking; **Cancel Posting** prepares a
    cancellation booking.
 5. Click **Save** — the order position state is updated automatically.

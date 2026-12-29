@@ -613,6 +613,24 @@ namespace gip.bso.masterdata
                 case nameof(IsEnabledRecalcThroughputAndOEE):
                     result = IsEnabledRecalcThroughputAndOEE();
                     return true;
+                case nameof(SetProcessWorkflow):
+                    _ = SetProcessWorkflow();
+                    return true;
+                case nameof(IsEnabledSetProcessWorkflow):
+                    result = IsEnabledSetProcessWorkflow();
+                    return true;
+                case nameof(RemoveProcessWorkflow):
+                    _ = RemoveProcessWorkflow();
+                    return true;
+                case nameof(IsEnabledRemoveProcessWorkflow):
+                    result = IsEnabledRemoveProcessWorkflow();
+                    return true;
+                case nameof(SetWFOk):
+                    SetWFOk();
+                    return true;
+                case nameof(IsEnabledSetWFOk):
+                    result = IsEnabledSetWFOk();
+                    return true;
             }
             return base.HandleExecuteACMethod(out result, invocationMode, acMethodName, acClassMethod, acParameter);
         }
@@ -668,7 +686,7 @@ namespace gip.bso.masterdata
         }
 
         [ACMethodInfo(nameof(RemoveProcessWorkflow), "en{'Remove process workflow'}de{'Prozess-Workflow entfernen'}", 51, true, Description = "Removes the process workflow assigned to the SelectedFacility after a confirmation question (Question50111).")]
-        public async void RemoveProcessWorkflow()
+        public async Task RemoveProcessWorkflow()
         {
             if (!IsEnabledRemoveProcessWorkflow())
             {
@@ -690,7 +708,7 @@ namespace gip.bso.masterdata
             return SelectedFacility != null && SelectedFacility.VBiACClassMethodID != null;
         }
 
-        [ACMethodInfo(nameof(SetProcessWorkflow), "en{'Assign process workflow'}de{'Prozess-Workflow zuweisen'}", 50, true, Description = "Assigns the SelectedProcessWorkflow to the SelectedFacility and closes the workflow assignment dialog.")]
+        [ACMethodInfo(nameof(SetWFOk), "en{'Assign process workflow'}de{'Prozess-Workflow zuweisen'}", 50, true, Description = "Assigns the SelectedProcessWorkflow to the SelectedFacility and closes the workflow assignment dialog.")]
         public void SetWFOk()
         {
             if (!IsEnabledSetWFOk())

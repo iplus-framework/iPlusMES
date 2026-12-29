@@ -129,6 +129,8 @@ namespace gip.bso.masterdata
             this._CurrentFacilityCharge = null;
             this._CurrentMaterialCalculation = null;
             this._CurrentMaterialUnit = null;
+            if (this._CurrentNewMaterialUnit != null)
+                this._CurrentNewMaterialUnit.PropertyChanged -= CurrentNewMaterialUnit_PropertyChanged;
             this._CurrentNewMaterialUnit = null;
             this._CurrentUnitConvertTest = null;
             this._SelectedACConfig = null;
@@ -471,9 +473,41 @@ namespace gip.bso.masterdata
             }
             set
             {
+                if (_CurrentNewMaterialUnit == value)
+                    return;
+                if (_CurrentNewMaterialUnit != null)
+                    _CurrentNewMaterialUnit.PropertyChanged -= CurrentNewMaterialUnit_PropertyChanged;
                 _CurrentNewMaterialUnit = value;
+                if (_CurrentNewMaterialUnit != null)
+                    _CurrentNewMaterialUnit.PropertyChanged += CurrentNewMaterialUnit_PropertyChanged;
+                OnPropertyChanged();
+                CurrentNewMaterialUnitVersion++;
+            }
+        }
+
+        private int _CurrentNewMaterialUnitVersion;
+        /// <summary>
+        /// Incremented whenever Multiplier, Divisor or ToMDUnit of CurrentNewMaterialUnit changes.
+        /// IsEnabled methods that depend on the new material unit observe this property.
+        /// </summary>
+        [ACPropertyInfo(9999, nameof(CurrentNewMaterialUnitVersion), "en{'Material unit version'}de{'Materialeinheit-Version'}")]
+        public int CurrentNewMaterialUnitVersion
+        {
+            get => _CurrentNewMaterialUnitVersion;
+            private set
+            {
+                _CurrentNewMaterialUnitVersion = value;
                 OnPropertyChanged();
             }
+        }
+
+        private void CurrentNewMaterialUnit_PropertyChanged(object sender, System.ComponentModel.PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName == nameof(MaterialUnit.Multiplier)
+                || e.PropertyName == nameof(MaterialUnit.Divisor)
+                || e.PropertyName == nameof(MaterialUnit.ToMDUnit)
+                || e.PropertyName == nameof(MaterialUnit.ToMDUnitID))
+                CurrentNewMaterialUnitVersion++;
         }
 
         /// <summary>
@@ -920,7 +954,7 @@ namespace gip.bso.masterdata
         /// This property represents the facility material that is currently selected in the user interface,
         /// typically used for highlighting and identifying which facility material entry the user has chosen from the list.
         /// </summary>
-        [ACPropertySelected(9999, "FacilityMaterial", "en{'TODO: FacilityMaterial'}de{'TODO: FacilityMaterial'}", Description =
+        [ACPropertySelected(9999, "FacilityMaterial", "en{'Facility Material'}de{'Lagerplatz Material'}", Description =
                             @"Gets or sets the selected facility material.
                               This property represents the facility material that is currently selected in the user interface,
                               typically used for highlighting and identifying which facility material entry the user has chosen from the list.")]
@@ -1336,12 +1370,22 @@ namespace gip.bso.masterdata
                                unit collection, enabling alternative units of measurement for the material.")]
         public async Task NewMaterialUnit()
         {
+            if (!IsEnabledNewMaterialUnit())
+                return;
             if (!PreExecute(nameof(NewMaterialUnit))) 
                 return;
             // Einfügen einer neuen Eigenschaft und der aktuellen Eigenschaft zuweisen
             CurrentNewMaterialUnit = MaterialUnit.NewACObject(DatabaseApp, CurrentMaterial);
             await ShowDialogAsync(this, "MaterialUnitNew");
+            if (CurrentNewMaterialUnit != null)
+            {
+                if (CurrentMaterial != null)
+                    CurrentMaterial.MaterialUnit_Material.Remove(CurrentNewMaterialUnit);
+                CurrentNewMaterialUnit.DeleteACObject(DatabaseApp, true);
+                CurrentNewMaterialUnit = null;
+            }
             OnPropertyChanged(nameof(MaterialUnitList));
+            OnPropertyChanged(nameof(ConvertableUnits));
 
             PostExecute(nameof(NewMaterialUnit));
         }
@@ -1370,7 +1414,7 @@ namespace gip.bso.masterdata
                                After successful deletion, the material unit list is refreshed to reflect the changes.")]
         public void DeleteMaterialUnit()
         {
-            if (CurrentMaterialUnit == null)
+            if (!IsEnabledDeleteMaterialUnit())
                 return;
             if (!PreExecute(nameof(DeleteMaterialUnit))) 
                 return;
@@ -1379,10 +1423,13 @@ namespace gip.bso.masterdata
             Msg msg = CurrentMaterialUnit.DeleteACObject(DatabaseApp, true);
             if (msg != null)
             {
+                CurrentMaterial.MaterialUnit_Material.Add(CurrentMaterialUnit);
                 Messages.MsgAsync(msg);
                 return;
             }
+            CurrentMaterialUnit = null;
             OnPropertyChanged(nameof(MaterialUnitList));
+            OnPropertyChanged(nameof(ConvertableUnits));
 
             PostExecute(nameof(DeleteMaterialUnit));
         }
@@ -1404,20 +1451,24 @@ namespace gip.bso.masterdata
         /// It also triggers property change notifications to update the UI for material unit list and convertable units.
         /// </summary>
         [ACMethodCommand("NewMaterialUnit", Const.Ok, (short)MISort.Okay, Description =
-                         @"Deletes the selected material unit from the current material.
-                           This method removes the material unit from the current material's unit collection
-                           and deletes it from the database. If the deletion fails due to validation errors
-                           or database constraints, an error message is displayed to the user.
-                           After successful deletion, the material unit list is refreshed to reflect the changes.")]
+                         @"Confirms the creation of a new material unit and adds it to the current material.
+                           This method closes the material unit creation dialog, assigns the new material unit as the current one,
+                           ensures proper unit assignment, and triggers property change notifications to update the UI
+                           for the material unit list and convertable units.")]
         public void NewMaterialUnitOK()
         {
-            CloseTopDialog();
-            CurrentMaterialUnit = CurrentNewMaterialUnit;
-            MDUnit toUnit = CurrentNewMaterialUnit.ToMDUnit;
-            CurrentMaterial.MaterialUnit_Material.Add(CurrentMaterialUnit);
+            if (!IsEnabledNewMaterialUnitOK())
+                return;
+            MaterialUnit newUnit = CurrentNewMaterialUnit;
+            MDUnit toUnit = newUnit.ToMDUnit;
+            CurrentMaterialUnit = newUnit;
+            if (CurrentMaterial != null && !CurrentMaterial.MaterialUnit_Material.Contains(newUnit))
+                CurrentMaterial.MaterialUnit_Material.Add(newUnit);
+            newUnit.ToMDUnit = toUnit;
+            CurrentNewMaterialUnit = null;
             OnPropertyChanged(nameof(MaterialUnitList));
             OnPropertyChanged(nameof(ConvertableUnits));
-            CurrentMaterialUnit.ToMDUnit = toUnit;
+            CloseTopDialog();
         }
 
         /// <summary>
@@ -1450,6 +1501,8 @@ namespace gip.bso.masterdata
             CloseTopDialog();
             if (CurrentNewMaterialUnit != null)
             {
+                if (CurrentMaterial != null)
+                    CurrentMaterial.MaterialUnit_Material.Remove(CurrentNewMaterialUnit);
                 Msg msg = CurrentNewMaterialUnit.DeleteACObject(DatabaseApp, true);
                 if (msg != null)
                 {
@@ -1459,6 +1512,8 @@ namespace gip.bso.masterdata
 
             }
             CurrentNewMaterialUnit = null;
+            OnPropertyChanged(nameof(MaterialUnitList));
+            OnPropertyChanged(nameof(ConvertableUnits));
         }
 
         #endregion
@@ -1502,13 +1557,15 @@ namespace gip.bso.masterdata
         /// and adds it to the current material's calculation collection. The method includes proper pre/post execution validation
         /// and triggers a property change notification to update the MaterialCalculationList in the user interface.
         /// </summary>
-        [ACMethodInteraction("MaterialCalculation", "en{'New MaterialCalculation'}de{'Neue Materialeinheit'}", (short)MISort.New, true, nameof(SelectedMaterialCalculation), Global.ACKinds.MSMethodPrePost, Description =
+        [ACMethodInteraction("MaterialCalculation", "en{'New Material Calculation'}de{'Neue Materialkalkulation'}", (short)MISort.New, true, nameof(SelectedMaterialCalculation), Global.ACKinds.MSMethodPrePost, Description =
                              @"Creates a new material calculation for the current material and assigns it to CurrentMaterialCalculation.
                                This method generates a unique secondary key using the NoManager, creates a new MaterialCalculation entity object,
                                and adds it to the current material's calculation collection. The method includes proper pre/post execution validation
                                and triggers a property change notification to update the MaterialCalculationList in the user interface.")]
         public void NewMaterialCalculation()
         {
+            if (!IsEnabledNewMaterialCalculation())
+                return;
             if (!PreExecute(nameof(NewMaterialCalculation))) 
                 return;
             // Einfügen einer neuen Eigenschaft und der aktuellen Eigenschaft zuweisen
@@ -1535,7 +1592,7 @@ namespace gip.bso.masterdata
         /// or database constraints, an error message is displayed to the user.
         /// The method includes proper pre/post execution validation and error handling.
         /// </summary>
-        [ACMethodInteraction(nameof(MaterialCalculation), "en{'Delete MaterialCalculation'}de{'Materialeinheit löschen'}", (short)MISort.Delete, true, nameof(CurrentMaterialCalculation), Global.ACKinds.MSMethodPrePost, Description =
+        [ACMethodInteraction(nameof(MaterialCalculation), "en{'Delete Material Calculation'}de{'Materialkalkulation löschen'}", (short)MISort.Delete, true, nameof(CurrentMaterialCalculation), Global.ACKinds.MSMethodPrePost, Description =
                              @"Deletes the current material calculation from the database and its associated material.
                                This method removes the material calculation from the current material's calculation collection
                                and deletes it from the database context. If the deletion fails due to validation errors
@@ -1543,7 +1600,7 @@ namespace gip.bso.masterdata
                                The method includes proper pre/post execution validation and error handling.")]
         public void DeleteMaterialCalculation()
         {
-            if (CurrentMaterialCalculation == null)
+            if (!IsEnabledDeleteMaterialCalculation())
                 return;
             if (!PreExecute(nameof(DeleteMaterialCalculation))) 
                 return;
@@ -1757,9 +1814,7 @@ namespace gip.bso.masterdata
         /// <returns><see langword="true"/> if the conversion is enabled; otherwise, <see langword="false"/>.</returns>
         public bool IsEnabledConvertTestToBase()
         {
-            if (SelectedUnitConvertTest != null)
-                return true;
-            return false;
+            return CurrentMaterial != null && SelectedUnitConvertTest != null;
         }
 
         /// <summary>
@@ -1801,9 +1856,7 @@ namespace gip.bso.masterdata
         /// <see langword="false"/>.</returns>
         public bool IsEnabledConvertTestFromBase()
         {
-            if ((SelectedUnitConvertTest != null) && (CurrentMaterial.BaseMDUnit != null))
-                return true;
-            return false;
+            return CurrentMaterial != null && CurrentMaterial.BaseMDUnit != null && SelectedUnitConvertTest != null;
         }
 
         /// <summary>
@@ -1844,9 +1897,7 @@ namespace gip.bso.masterdata
         /// are not <see langword="null"/>; otherwise, <see langword="false"/>.</returns>
         public bool IsEnabledConvertTest()
         {
-            if ((SelectedUnitConvertTest != null) && (this.CurrentMaterialUnit != null))
-                return true;
-            return false;
+            return CurrentMaterial != null && CurrentMaterialUnit != null && CurrentMaterialUnit.ToMDUnit != null && SelectedUnitConvertTest != null;
         }
 
         #endregion
@@ -2147,10 +2198,10 @@ namespace gip.bso.masterdata
             if (AccessPrimary == null)
                 return;
             //AccessPrimary.NavACQueryDefinition.SearchWord = facilityNo;
-            ACFilterItem filterItem = AccessPrimary.NavACQueryDefinition.ACFilterColumns.Where(c => c.PropertyName == "MaterialNo").FirstOrDefault();
+            ACFilterItem filterItem = AccessPrimary.NavACQueryDefinition.ACFilterColumns.Where(c => c.PropertyName == nameof(Material.MaterialNo)).FirstOrDefault();
             if (filterItem == null)
             {
-                filterItem = new ACFilterItem(Global.FilterTypes.filter, nameof(Facility.FacilityNo), Global.LogicalOperators.contains, Global.Operators.and, materialNo, false);
+                filterItem = new ACFilterItem(Global.FilterTypes.filter, nameof(Material.MaterialNo), Global.LogicalOperators.contains, Global.Operators.and, materialNo, false);
                 AccessPrimary.NavACQueryDefinition.ACFilterColumns.Insert(0, filterItem);
             }
             else
@@ -2706,14 +2757,26 @@ namespace gip.bso.masterdata
             return list;
         }
 
+        private List<ACFilterItem> _QuantityFilterItems;
+
         private void SetQuantitySearchFilter()
         {
-            List<ACFilterItem> oldQuantityFilters = AccessAssociatedPartslistPos.NavACQueryDefinition.ACFilterColumns.Where(c => c.PropertyName != FilterMaterialNoAssociatedPos_PropertyName).ToList();
-            foreach (var item in oldQuantityFilters)
-                AccessAssociatedPartslistPos.NavACQueryDefinition.ACFilterColumns.Remove(item);
+            if (_QuantityFilterItems != null)
+            {
+                foreach (var item in _QuantityFilterItems)
+                    AccessAssociatedPartslistPos.NavACQueryDefinition.ACFilterColumns.Remove(item);
+            }
+            else
+            {
+                List<ACFilterItem> oldQuantityFilters = AccessAssociatedPartslistPos.NavACQueryDefinition.ACFilterColumns
+                    .Where(c => c.PropertyName == nameof(PartslistPos.TargetQuantityUOM))
+                    .ToList();
+                foreach (var item in oldQuantityFilters)
+                    AccessAssociatedPartslistPos.NavACQueryDefinition.ACFilterColumns.Remove(item);
+            }
 
-            var newQuantityFilters = GetQuantitySearchFilter();
-            foreach (var item in newQuantityFilters)
+            _QuantityFilterItems = GetQuantitySearchFilter();
+            foreach (var item in _QuantityFilterItems)
                 AccessAssociatedPartslistPos.NavACQueryDefinition.ACFilterColumns.Add(item);
         }
 
@@ -3008,6 +3071,8 @@ namespace gip.bso.masterdata
                        and the UI is updated to reflect the changes.")]
         public void AddPWMethodNodeConfig()
         {
+            if (!IsEnabledAddPWMethodNodeConfig() || CurrentMaterial == null || SelectedAvailablePWMethodNode == null)
+                return;
             MaterialConfig singleDosConfig = MaterialConfig.NewACObject(DatabaseApp, CurrentMaterial);
             singleDosConfig.KeyACUrl = MaterialConfig.PWMethodNodeConfigKeyACUrl;
             singleDosConfig.VBiACClassWFID = SelectedAvailablePWMethodNode.ACClassWFID;
@@ -3016,7 +3081,7 @@ namespace gip.bso.masterdata
                 singleDosConfig.VBiACClassID = SelectedAvailableMachine.ACClassID;
 
             CurrentMaterial.MaterialConfig_Material.Add(singleDosConfig);
-            //DatabaseApp.MaterialConfig.AddObject(singleDosConfig);
+            DatabaseApp.MaterialConfig.Add(singleDosConfig);
 
             OnPropertyChanged(nameof(AssignedPWMethodNodes));
             OnPropertyChanged(nameof(AvailablePWMethodNodes));
@@ -3054,8 +3119,16 @@ namespace gip.bso.masterdata
                         to reflect the changes in both the assigned and available PW method node lists.")]
         public void DeletePWMethodNodeConfig()
         {
-            SelectedMaterial.MaterialConfig_Material.Remove(SelectedAssignedPWMethodNode);
-            DatabaseApp.Remove(SelectedAssignedPWMethodNode);
+            if (!IsEnabledDeletePWMethodNodeConfig() || CurrentMaterial == null || SelectedAssignedPWMethodNode == null)
+                return;
+            CurrentMaterial.MaterialConfig_Material.Remove(SelectedAssignedPWMethodNode);
+            Msg msg = SelectedAssignedPWMethodNode.DeleteACObject(DatabaseApp, true);
+            if (msg != null)
+            {
+                CurrentMaterial.MaterialConfig_Material.Add(SelectedAssignedPWMethodNode);
+                Messages.MsgAsync(msg);
+                return;
+            }
             OnPropertyChanged(nameof(AssignedPWMethodNodes));
             OnPropertyChanged(nameof(AvailablePWMethodNodes));
         }

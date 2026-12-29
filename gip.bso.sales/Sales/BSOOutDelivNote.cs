@@ -43,7 +43,7 @@ namespace gip.bso.sales
     /// The CompleteOutDeliveryNote() method ("Finish") completes the delivery note via the OutDeliveryNoteManager (sets the state to Completed).
     /// The CreateInvoice() method creates an invoice from the delivery note (after a confirmation question) via the OutDeliveryNoteManager. The ShowInvoice() method opens the invoice created from the delivery note.
     /// The CreateOrUpdatePicking() method creates or updates a picking order from the delivery note, assigns the source storage bin to each picking position and sets the delivery note state to Completed. The ShowPickingOrder() method opens the picking order of the delivery note.
-    /// The DeliveryNoteReady() and Delivered() methods are not implemented yet (TODO stubs).
+    /// The DeliveryNoteReady() method moves the delivery note from Created to In Process; Delivered() completes the delivery note like Finish.
     /// The ShowDialogNewDeliveryNote(), ShowDialogOrder() and ShowDialogOrderInfo() methods are entry points for other modules to create or display a delivery note in a dialog.
     /// Visit https://github.com/search?q=org%3Aiplus-framework%20BSOOutDeliveryNote&type=code for more information.
     /// </summary>
@@ -78,7 +78,7 @@ namespace gip.bso.sales
                                 The CompleteOutDeliveryNote() method (""Finish"") completes the delivery note via the OutDeliveryNoteManager (sets the state to Completed).
                                 The CreateInvoice() method creates an invoice from the delivery note (after a confirmation question) via the OutDeliveryNoteManager. The ShowInvoice() method opens the invoice created from the delivery note.
                                 The CreateOrUpdatePicking() method creates or updates a picking order from the delivery note, assigns the source storage bin to each picking position and sets the delivery note state to Completed. The ShowPickingOrder() method opens the picking order of the delivery note.
-                                The DeliveryNoteReady() and Delivered() methods are not implemented yet (TODO stubs).
+                                The DeliveryNoteReady() method moves the delivery note from Created to In Process; Delivered() completes the delivery note like Finish.
                                 The ShowDialogNewDeliveryNote(), ShowDialogOrder() and ShowDialogOrderInfo() methods are entry points for other modules to create or display a delivery note in a dialog.
                                 Visit https://github.com/search?q=org%3Aiplus-framework%20BSOOutDeliveryNote&type=code for more information.")]
     [ACQueryInfo(Const.PackName_VarioSales, Const.QueryPrefix + "OutOrderPosOpen", "en{'Open Sales Order Pos.'}de{'Offene Auftragsposition'}", typeof(OutOrderPos), OutOrderPos.ClassName, "MDDelivPosState\\MDDelivPosStateIndex", "TargetDeliveryDate,Material\\MaterialNo")]
@@ -1600,11 +1600,21 @@ namespace gip.bso.sales
         /// <summary>
         /// Deliveries the note ready.
         /// </summary>
-        [ACMethodInteraction(DeliveryNote.ClassName, "en{'Ready'}de{'Fertig'}", 600, false, "", Global.ACKinds.MSMethodPrePost, Description = @"Marks the delivery note as ready. Not implemented yet (TODO stub).")]
+        [ACMethodInteraction(DeliveryNote.ClassName, "en{'Ready'}de{'Fertig'}", 600, false, "", Global.ACKinds.MSMethodPrePost, Description = @"Moves the delivery note from Created to In Process.")]
         public void DeliveryNoteReady()
         {
-            if (!PreExecute("DeliveryNoteReady")) return;
-            // TODO: 
+            if (!IsEnabledDeliveryNoteReady())
+                return;
+            if (!PreExecute("DeliveryNoteReady"))
+                return;
+            MDDelivNoteState state = DatabaseApp.MDDelivNoteState
+                .FirstOrDefault(c => c.MDDelivNoteStateIndex == (short)MDDelivNoteState.DelivNoteStates.InProcess);
+            if (state != null)
+            {
+                CurrentDeliveryNote.MDDelivNoteState = state;
+                ACSaveChanges();
+                OnPropertyChanged(nameof(CurrentDeliveryNote));
+            }
             PostExecute("DeliveryNoteReady");
         }
 
@@ -1614,18 +1624,22 @@ namespace gip.bso.sales
         /// <returns><c>true</c> if [is enabled delivery note ready]; otherwise, <c>false</c>.</returns>
         public bool IsEnabledDeliveryNoteReady()
         {
-            // TODO: 
-            return true;
+            return CurrentDeliveryNote != null
+                && CurrentDeliveryNote.MDDelivNoteState != null
+                && CurrentDeliveryNote.MDDelivNoteState.DelivNoteState == MDDelivNoteState.DelivNoteStates.Created;
         }
 
         /// <summary>
-        /// Delivereds this instance.
+        /// Marks the delivery note as delivered by completing it.
         /// </summary>
-        [ACMethodCommand(DeliveryNote.ClassName, "en{'Set Delivered'}de{'Geliefert setzen'}", 601, true, Global.ACKinds.MSMethodPrePost, Description = @"Marks the delivery note as delivered. Not implemented yet (TODO stub).")]
+        [ACMethodCommand(DeliveryNote.ClassName, "en{'Set Delivered'}de{'Geliefert setzen'}", 601, true, Global.ACKinds.MSMethodPrePost, Description = @"Completes the delivery note (same as Finish), which sets its state to Completed and completes its order positions.")]
         public void Delivered()
         {
-            if (!PreExecute("Delivered")) return;
-            // TODO: 
+            if (!IsEnabledDelivered())
+                return;
+            if (!PreExecute("Delivered"))
+                return;
+            CompleteOutDeliveryNote();
             PostExecute("Delivered");
         }
 
@@ -1635,11 +1649,10 @@ namespace gip.bso.sales
         /// <returns><c>true</c> if [is enabled delivered]; otherwise, <c>false</c>.</returns>
         public bool IsEnabledDelivered()
         {
-            // TODO: 
-            return true;
+            return IsEnabledCompleteOutDeliveryNote();
         }
 
-        [ACMethodCommand(DeliveryNote.ClassName, "en{'Cancel Delivery Note'}de{'Storniere Lieferschein'}", (short)MISort.Cancel, Description = @"Cancels all pre-bookings and bookings of the delivery note; if all assigned positions are cancelled, the delivery note state is set to Cancelled and saved.")]
+        [ACMethodCommand(DeliveryNote.ClassName, "en{'Cancel Delivery Note'}de{'Storniere Lieferschein'}", 610, Description = @"Cancels all pre-bookings and bookings of the delivery note; if all assigned positions are cancelled, the delivery note state is set to Cancelled and saved.")]
         public async Task CancelDelivery()
         {
             if (!PreExecute("CancelDelivery"))
@@ -1696,9 +1709,11 @@ namespace gip.bso.sales
         }
 
 
-        [ACMethodCommand(DeliveryNote.ClassName, "en{'Create Invoice'}de{'Rechnung erstellen'}", (short)MISort.Cancel, Description = @"Creates an invoice from the current delivery note after a confirmation question (only if no position is unassigned and no invoice exists yet).")]
-        public async void CreateInvoice()
+        [ACMethodCommand(DeliveryNote.ClassName, "en{'Create Invoice'}de{'Rechnung erstellen'}", 611, Description = @"Creates an invoice from the current delivery note after a confirmation question (only if no position is unassigned and no invoice exists yet).")]
+        public async Task CreateInvoice()
         {
+            if (!IsEnabledCreateInvoice())
+                return;
             if (!PreExecute("CreateInvoice"))
                 return;
             if (await Root.Messages.QuestionAsync(this, "Question50114", Global.MsgResult.Yes, false, CurrentDeliveryNote.DeliveryNoteNo) == Global.MsgResult.Yes)
@@ -1724,7 +1739,7 @@ namespace gip.bso.sales
                     .Any();
         }
 
-        [ACMethodCommand(DeliveryNote.ClassName, "en{'Show Invoice'}de{'Rechnung anzeigen'}", (short)MISort.Cancel, Description = @"Opens the invoice that was created from the current delivery note.")]
+        [ACMethodCommand(DeliveryNote.ClassName, "en{'Show Invoice'}de{'Rechnung anzeigen'}", 612, Description = @"Opens the invoice that was created from the current delivery note.")]
         public async Task ShowInvoice()
         {
             if (!IsEnabledShowInvoice())
@@ -2185,7 +2200,7 @@ namespace gip.bso.sales
         {
             if (CurrentDeliveryNotePos == null
                 || CurrentDeliveryNotePos.OutOrderPos == null
-                || FacilityPreBookingList.Any())
+                || (FacilityPreBookingList != null && FacilityPreBookingList.Any()))
                 return false;
             return true;
         }
@@ -2217,16 +2232,15 @@ namespace gip.bso.sales
             return CurrentFacilityPreBooking != null;
         }
 
-        [ACMethodInteraction("FacilityPreBooking", "en{'Post Item'}de{'Buche Position'}", 606, true, "SelectedFacilityPreBooking", Global.ACKinds.MSMethodPrePost, Description = @"Posts the current delivery note position. Not implemented yet (TODO stub).")]
-        public void BookDeliveryPos()
+        [ACMethodInteraction("FacilityPreBooking", "en{'Post Item'}de{'Buche Position'}", 606, true, "SelectedFacilityPreBooking", Global.ACKinds.MSMethodPrePost, Description = @"Posts the current pre-booking of the delivery note position.")]
+        public async Task BookDeliveryPos()
         {
-            if (!PreExecute("BookDeliveryPos")) return;
-            PostExecute("BookDeliveryPos");
+            await BookCurrentACMethodBooking();
         }
 
         public bool IsEnabledBookDeliveryPos()
         {
-            return true;
+            return IsEnabledBookCurrentACMethodBooking();
         }
 
         [ACMethodInteraction("FacilityPreBooking", "en{'Post'}de{'Buchen'}", 607, true, "SelectedFacilityPreBooking", Global.ACKinds.MSMethodPrePost, Description = @"Saves the delivery note, posts the outward stock movement with the current posting parameters, deletes the pre-booking and sets the order position state to Completed (or Cancelled for cancellation bookings).")]
@@ -2307,7 +2321,7 @@ namespace gip.bso.sales
 
         public bool IsEnabledBookAllACMethodBookings()
         {
-            if (CurrentDeliveryNotePos == null || !FacilityPreBookingList.Any())
+            if (CurrentDeliveryNotePos == null || FacilityPreBookingList == null || !FacilityPreBookingList.Any())
                 return false;
             return true;
         }
@@ -2708,7 +2722,7 @@ namespace gip.bso.sales
                     result = IsEnabledDeleteFacilityPreBooking();
                     return true;
                 case nameof(BookDeliveryPos):
-                    BookDeliveryPos();
+                    result = BookDeliveryPos();
                     return true;
                 case nameof(IsEnabledBookDeliveryPos):
                     result = IsEnabledBookDeliveryPos();
@@ -2834,10 +2848,16 @@ namespace gip.bso.sales
                     result = ShowDialogOrderInfo((PAOrderInfo)acParameter[0]);
                     return true;
                 case nameof(CreateInvoice):
-                    CreateInvoice();
+                    result = CreateInvoice();
                     return true;
                 case nameof(IsEnabledCreateInvoice):
                     result = IsEnabledCreateInvoice();
+                    return true;
+                case nameof(ShowInvoice):
+                    result = ShowInvoice();
+                    return true;
+                case nameof(IsEnabledShowInvoice):
+                    result = IsEnabledShowInvoice();
                     return true;
                 case nameof(ShowDlgOutwardAvailableQuants):
                     result = ShowDlgOutwardAvailableQuants();

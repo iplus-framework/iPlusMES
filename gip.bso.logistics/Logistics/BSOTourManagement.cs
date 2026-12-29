@@ -122,17 +122,21 @@ namespace gip.bso.logistics
         /// <summary>
         /// Moves the displayed date range one week back.
         /// </summary>
-        [ACMethodCommand("Date", "en{'-'}de{'-'}", 500, Description = @"Moves the displayed date range (CurrentFromDate/CurrentToDate) of the tour planning board one week back. Currently a placeholder without implementation.")]
+        [ACMethodCommand("Date", "en{'-'}de{'-'}", 500, Description = @"Moves the displayed date range (CurrentFromDate/CurrentToDate) of the tour planning board one week back.")]
         public void MovePrevWeek()
         {
+            CurrentFromDate = CurrentFromDate.AddDays(-7);
+            CurrentToDate = CurrentToDate.AddDays(-7);
         }
 
         /// <summary>
         /// Moves the displayed date range one week forward.
         /// </summary>
-        [ACMethodCommand("Date", "en{'+'}de{'+'}", 501, Description = @"Moves the displayed date range (CurrentFromDate/CurrentToDate) of the tour planning board one week forward. Currently a placeholder without implementation.")]
+        [ACMethodCommand("Date", "en{'+'}de{'+'}", 501, Description = @"Moves the displayed date range (CurrentFromDate/CurrentToDate) of the tour planning board one week forward.")]
         public void MoveNextWeek()
         {
+            CurrentFromDate = CurrentFromDate.AddDays(7);
+            CurrentToDate = CurrentToDate.AddDays(7);
         }
         #endregion
 

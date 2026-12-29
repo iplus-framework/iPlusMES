@@ -29,7 +29,7 @@ namespace gip.bso.manufacturing
     /// Messages and progress are shown via the embedded batch plan scheduler child BSO and the progress dialog.
     /// Visit the https://github.com/search?q=org%3Aiplus-framework%20BSOTemplateSchedule&amp;type=code on github to read the source code and get a full understanding, or use the github MCP API and search for the class name.
     /// </summary>
-    [ACClassInfo(Const.PackName_VarioManufacturing, ConstApp.PlanningMR, Global.ACKinds.TACBSO, Global.ACStorableTypes.NotStorable, true, true, Const.QueryPrefix + PlanningMR.ClassName,
+    [ACClassInfo(Const.PackName_VarioManufacturing, ConstApp.TemplateSchedule, Global.ACKinds.TACBSO, Global.ACStorableTypes.NotStorable, true, true, Const.QueryPrefix + PlanningMR.ClassName,
         Description = @"Businessobject or App for managing template schedules (PlanningMR with Template=true) and generating production orders from them.
         A template schedule contains proposals (PlanningMRProposal) that reference production orders; from these, real production orders and batch plans are generated for a given date.
         To search for records, call Search(); the result is copied to the PlanningMRList property.

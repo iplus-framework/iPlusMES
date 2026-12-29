@@ -381,9 +381,10 @@ namespace gip.bso.masterdata
                     return new string[] { nameof(CurrentMaterial), nameof(SelectedACConfig), nameof(CurrentACConfig) };
                 case nameof(IsEnabledNewMaterialUnit):
                 case nameof(NewMaterialUnit):
+                    return new string[] { nameof(CurrentMaterial), nameof(CurrentNewMaterialUnit) };
                 case nameof(IsEnabledNewMaterialUnitOK):
                 case nameof(NewMaterialUnitOK):
-                    return new string[] { nameof(CurrentMaterial), nameof(CurrentNewMaterialUnit) };
+                    return new string[] { nameof(CurrentMaterial), nameof(CurrentNewMaterialUnit), nameof(CurrentNewMaterialUnitVersion) };
                 case nameof(IsEnabledDeleteMaterialUnit):
                 case nameof(DeleteMaterialUnit):
                     return new string[] { nameof(CurrentMaterial), nameof(CurrentMaterialUnit), nameof(CurrentNewMaterialUnit) };
