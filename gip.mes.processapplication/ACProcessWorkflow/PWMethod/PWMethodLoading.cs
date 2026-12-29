@@ -190,6 +190,11 @@ namespace gip.mes.processapplication
 
         protected override void ACClassTaskQueue_ChangesSaved(object sender, ACChangesEventArgs e)
         {
+            if (e.ChangeType != ACChangesEventArgs.ACChangesType.ACSaveChanges || !e.Succeeded)
+            {
+                base.ACClassTaskQueue_ChangesSaved(sender, e);
+                return;
+            }
             if (CurrentDeliveryNotePos != null)
             {
                 ACClassTaskQueue.TaskQueue.ObjectContext.ACChangesExecuted -= ACClassTaskQueue_ChangesSaved;

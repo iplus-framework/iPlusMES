@@ -650,6 +650,11 @@ namespace gip.mes.processapplication
         void ACClassTaskQueue_ChangesSaved(object sender, ACChangesEventArgs e)
         {
             ACClassTaskQueue.TaskQueue.ObjectContext.ACChangesExecuted -= ACClassTaskQueue_ChangesSaved;
+            if (e.ChangeType != ACChangesEventArgs.ACChangesType.ACSaveChanges || !e.Succeeded)
+            {
+                _NewAddedProgramLog = null;
+                return;
+            }
             if (_NewAddedProgramLog != null)
             {
                 ProdOrderPartslistPos currentProdOrderPartslistPos = null;
