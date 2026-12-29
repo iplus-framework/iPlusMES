@@ -399,13 +399,13 @@ namespace gip.bso.purchasing
 
                 if (intakeDefClass == null)
                 {
-                    Messages.ErrorAsync(this, "No intake project definition found for the selected module.", true);
+                    await Messages.ErrorAsync(this, "No intake project definition found for the selected module.", true);
                     return;
                 }
 
                 if (!intakeDefClass.ACClassWF_RefPAACClass.Any())
                 {
-                    Messages.ErrorAsync(this, "No intake workflow found for the selected module.", true);
+                    await Messages.ErrorAsync(this, "No intake workflow found for the selected module.", true);
                     return;
                 }
 
@@ -417,7 +417,7 @@ namespace gip.bso.purchasing
                 gip.core.datamodel.ACClassMethod acClassMethod = null;
                 if (!queryIntakeRootWFs.Any())
                 {
-                    Messages.ErrorAsync(this, "No intake workflow with PWMethodIntake found for the selected module.", true);
+                    await Messages.ErrorAsync(this, "No intake workflow with PWMethodIntake found for the selected module.", true);
                 }
                 // TODO: User must select Workflow for Intaking:
                 else if (queryIntakeRootWFs.Count() > 1)
@@ -462,7 +462,7 @@ namespace gip.bso.purchasing
                     return;
                 if (pAppManager.IsProxy && pAppManager.ConnectionState == ACObjectConnectionState.DisConnected)
                 {
-                    Messages.ErrorAsync(this, "The selected app manager is not connected.", true);
+                    await Messages.ErrorAsync(this, "The selected app manager is not connected.", true);
                     return;
                 }
 
