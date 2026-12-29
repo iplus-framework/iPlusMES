@@ -171,7 +171,7 @@ namespace gip.bso.logistics
             }
         }
 
-        [ACMethodInfo("Dialog", "en{'Weight manuell'}de{'Gewicht manuell'}", (short)501)]
+        [ACMethodInfo("Dialog", "en{'Weight manual'}de{'Gewicht manuell'}", (short)501)]
         public void AddManualWeighing()
         {
             if (!IsEnabledAddManualWeighing())

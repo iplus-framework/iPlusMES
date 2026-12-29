@@ -109,6 +109,8 @@ namespace gip.bso.logistics
         [ACMethodCommand("Date", "en{'-'}de{'-'}", 500)]
         public void MovePrevWeek()
         {
+            CurrentFromDate = CurrentFromDate.AddDays(-7);
+            CurrentToDate = CurrentToDate.AddDays(-7);
         }
 
         /// <summary>
@@ -117,6 +119,8 @@ namespace gip.bso.logistics
         [ACMethodCommand("Date", "en{'+'}de{'+'}", 501)]
         public void MoveNextWeek()
         {
+            CurrentFromDate = CurrentFromDate.AddDays(7);
+            CurrentToDate = CurrentToDate.AddDays(7);
         }
         #endregion
 

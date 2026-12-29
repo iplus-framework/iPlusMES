@@ -578,6 +578,24 @@ namespace gip.bso.masterdata
                 case nameof(IsEnabledRecalcThroughputAndOEE):
                     result = IsEnabledRecalcThroughputAndOEE();
                     return true;
+                case nameof(SetProcessWorkflow):
+                    SetProcessWorkflow();
+                    return true;
+                case nameof(IsEnabledSetProcessWorkflow):
+                    result = IsEnabledSetProcessWorkflow();
+                    return true;
+                case nameof(RemoveProcessWorkflow):
+                    RemoveProcessWorkflow();
+                    return true;
+                case nameof(IsEnabledRemoveProcessWorkflow):
+                    result = IsEnabledRemoveProcessWorkflow();
+                    return true;
+                case nameof(SetWFOk):
+                    SetWFOk();
+                    return true;
+                case nameof(IsEnabledSetWFOk):
+                    result = IsEnabledSetWFOk();
+                    return true;
             }
             return base.HandleExecuteACMethod(out result, invocationMode, acMethodName, acClassMethod, acParameter);
         }
@@ -588,7 +606,27 @@ namespace gip.bso.masterdata
             {
                 case nameof(Load):
                 case nameof(IsEnabledLoad):
-                     return new string[] { nameof(SelectedFacility) };
+                case nameof(AddFacilityMaterial):
+                case nameof(IsEnabledAddFacilityMaterial):
+                case nameof(SetProcessWorkflow):
+                case nameof(IsEnabledSetProcessWorkflow):
+                case nameof(RemoveProcessWorkflow):
+                case nameof(IsEnabledRemoveProcessWorkflow):
+                    return new string[] { nameof(SelectedFacility) };
+                case nameof(DeleteFacilityMaterial):
+                case nameof(IsEnabledDeleteFacilityMaterial):
+                case nameof(GenerateTestOEEData):
+                case nameof(IsEnabledGenerateTestOEEData):
+                case nameof(DeleteTestOEEData):
+                case nameof(IsEnabledDeleteTestOEEData):
+                case nameof(RecalcThroughputAverage):
+                case nameof(IsEnabledRecalcThroughputAverage):
+                case nameof(RecalcThroughputAndOEE):
+                case nameof(IsEnabledRecalcThroughputAndOEE):
+                    return new string[] { nameof(SelectedFacilityMaterial) };
+                case nameof(SetWFOk):
+                case nameof(IsEnabledSetWFOk):
+                    return new string[] { nameof(SelectedFacility), nameof(SelectedProcessWorkflow) };
             }
             return base.GetPropsToObserveForIsEnabled(acMethodName);
         }
@@ -635,7 +673,7 @@ namespace gip.bso.masterdata
             return SelectedFacility != null && SelectedFacility.VBiACClassMethodID != null;
         }
 
-        [ACMethodInfo(nameof(SetProcessWorkflow), "en{'Assign process workflow'}de{'Prozess-Workflow zuweisen'}", 50, true)]
+        [ACMethodInfo(nameof(SetWFOk), "en{'Assign process workflow'}de{'Prozess-Workflow zuweisen'}", 50, true)]
         public void SetWFOk()
         {
             if (!IsEnabledSetWFOk())

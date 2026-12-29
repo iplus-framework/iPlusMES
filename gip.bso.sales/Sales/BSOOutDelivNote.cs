@@ -1538,8 +1538,18 @@ namespace gip.bso.sales
         [ACMethodInteraction(DeliveryNote.ClassName, "en{'Ready'}de{'Fertig'}", 600, false, "", Global.ACKinds.MSMethodPrePost)]
         public void DeliveryNoteReady()
         {
-            if (!PreExecute("DeliveryNoteReady")) return;
-            // TODO: 
+            if (!IsEnabledDeliveryNoteReady())
+                return;
+            if (!PreExecute("DeliveryNoteReady"))
+                return;
+            MDDelivNoteState state = DatabaseApp.MDDelivNoteState
+                .FirstOrDefault(c => c.MDDelivNoteStateIndex == (short)MDDelivNoteState.DelivNoteStates.InProcess);
+            if (state != null)
+            {
+                CurrentDeliveryNote.MDDelivNoteState = state;
+                ACSaveChanges();
+                OnPropertyChanged(nameof(CurrentDeliveryNote));
+            }
             PostExecute("DeliveryNoteReady");
         }
 
@@ -1549,8 +1559,9 @@ namespace gip.bso.sales
         /// <returns><c>true</c> if [is enabled delivery note ready]; otherwise, <c>false</c>.</returns>
         public bool IsEnabledDeliveryNoteReady()
         {
-            // TODO: 
-            return true;
+            return CurrentDeliveryNote != null
+                && CurrentDeliveryNote.MDDelivNoteState != null
+                && CurrentDeliveryNote.MDDelivNoteState.DelivNoteState == MDDelivNoteState.DelivNoteStates.Created;
         }
 
         /// <summary>
@@ -1559,8 +1570,11 @@ namespace gip.bso.sales
         [ACMethodCommand(DeliveryNote.ClassName, "en{'Set Delivered'}de{'Geliefert setzen'}", 601, true, Global.ACKinds.MSMethodPrePost)]
         public void Delivered()
         {
-            if (!PreExecute("Delivered")) return;
-            // TODO: 
+            if (!IsEnabledDelivered())
+                return;
+            if (!PreExecute("Delivered"))
+                return;
+            CompleteOutDeliveryNote();
             PostExecute("Delivered");
         }
 
@@ -1570,11 +1584,10 @@ namespace gip.bso.sales
         /// <returns><c>true</c> if [is enabled delivered]; otherwise, <c>false</c>.</returns>
         public bool IsEnabledDelivered()
         {
-            // TODO: 
-            return true;
+            return IsEnabledCompleteOutDeliveryNote();
         }
 
-        [ACMethodCommand(DeliveryNote.ClassName, "en{'Cancel Delivery Note'}de{'Storniere Lieferschein'}", (short)MISort.Cancel)]
+        [ACMethodCommand(DeliveryNote.ClassName, "en{'Cancel Delivery Note'}de{'Storniere Lieferschein'}", 610)]
         public void CancelDelivery()
         {
             if (!PreExecute("CancelDelivery"))
@@ -1631,9 +1644,11 @@ namespace gip.bso.sales
         }
 
 
-        [ACMethodCommand(DeliveryNote.ClassName, "en{'Create Invoice'}de{'Rechnung erstellen'}", (short)MISort.Cancel)]
+        [ACMethodCommand(DeliveryNote.ClassName, "en{'Create Invoice'}de{'Rechnung erstellen'}", 611)]
         public void CreateInvoice()
         {
+            if (!IsEnabledCreateInvoice())
+                return;
             if (!PreExecute("CreateInvoice"))
                 return;
             if (Root.Messages.Question(this, "Question50114", Global.MsgResult.Yes, false, CurrentDeliveryNote.DeliveryNoteNo) == Global.MsgResult.Yes)
@@ -1659,7 +1674,7 @@ namespace gip.bso.sales
                     .Any();
         }
 
-        [ACMethodCommand(DeliveryNote.ClassName, "en{'Show Invoice'}de{'Rechnung anzeigen'}", (short)MISort.Cancel)]
+        [ACMethodCommand(DeliveryNote.ClassName, "en{'Show Invoice'}de{'Rechnung anzeigen'}", 612)]
         public void ShowInvoice()
         {
             if (!IsEnabledShowInvoice())
@@ -2120,7 +2135,7 @@ namespace gip.bso.sales
         {
             if (CurrentDeliveryNotePos == null
                 || CurrentDeliveryNotePos.OutOrderPos == null
-                || FacilityPreBookingList.Any())
+                || (FacilityPreBookingList != null && FacilityPreBookingList.Any()))
                 return false;
             return true;
         }
@@ -2155,13 +2170,14 @@ namespace gip.bso.sales
         [ACMethodInteraction("FacilityPreBooking", "en{'Post Item'}de{'Buche Position'}", 606, true, "SelectedFacilityPreBooking", Global.ACKinds.MSMethodPrePost)]
         public void BookDeliveryPos()
         {
-            if (!PreExecute("BookDeliveryPos")) return;
-            PostExecute("BookDeliveryPos");
+            if (!IsEnabledBookDeliveryPos())
+                return;
+            BookCurrentACMethodBooking();
         }
 
         public bool IsEnabledBookDeliveryPos()
         {
-            return true;
+            return IsEnabledBookCurrentACMethodBooking();
         }
 
         [ACMethodInteraction("FacilityPreBooking", "en{'Post'}de{'Buchen'}", 607, true, "SelectedFacilityPreBooking", Global.ACKinds.MSMethodPrePost)]
@@ -2242,7 +2258,7 @@ namespace gip.bso.sales
 
         public bool IsEnabledBookAllACMethodBookings()
         {
-            if (CurrentDeliveryNotePos == null || !FacilityPreBookingList.Any())
+            if (CurrentDeliveryNotePos == null || FacilityPreBookingList == null || !FacilityPreBookingList.Any())
                 return false;
             return true;
         }
@@ -2769,6 +2785,12 @@ namespace gip.bso.sales
                     return true;
                 case nameof(IsEnabledCreateInvoice):
                     result = IsEnabledCreateInvoice();
+                    return true;
+                case nameof(ShowInvoice):
+                    ShowInvoice();
+                    return true;
+                case nameof(IsEnabledShowInvoice):
+                    result = IsEnabledShowInvoice();
                     return true;
                 case nameof(ShowDlgOutwardAvailableQuants):
                     ShowDlgOutwardAvailableQuants();

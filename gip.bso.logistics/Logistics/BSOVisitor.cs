@@ -700,7 +700,7 @@ namespace gip.bso.logistics
         #region Dialog New DeliveryNote
         public VBDialogResult DialogResult { get; set; }
 
-        [ACMethodInfo("Dialog", "en{'New Vistor'}de{'Neuer Besucher'}", (short)MISort.QueryPrintDlg)]
+        [ACMethodInfo("Dialog", "en{'New Visitor'}de{'Neuer Besucher'}", (short)MISort.QueryPrintDlg)]
         public VBDialogResult ShowDialogNewVisitor()
         {
             New();

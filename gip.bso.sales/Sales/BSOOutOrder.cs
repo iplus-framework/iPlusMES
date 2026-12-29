@@ -67,12 +67,24 @@ namespace gip.bso.sales
 
             Search();
 
-            //IssuerResult issuerResult = OutDeliveryNoteManager.GetIssuer(DatabaseApp, Root.Environment.User.VBUserID);
-            //IssuerCompanyAddressMessage = issuerResult.IssuerMessage;
-            //_IssuerCompanyPersonList = issuerResult.CompanyPeople;
-            //OnPropertyChanged("IssuerCompanyPersonList");
-            //IssuerCompanyAddress = issuerResult.IssuerCompanyAddress;
-            //SelectedIssuerCompanyPerson = issuerResult.IssuerCompanyPerson;
+            if (CurrentUserSettings != null)
+            {
+                IssuerCompanyAddress = CurrentUserSettings.InvoiceCompanyAddress;
+                SelectedIssuerCompanyPerson = CurrentUserSettings.InvoiceCompanyPerson;
+                Company issuerCompany = IssuerCompanyAddress?.Company ?? SelectedIssuerCompanyPerson?.Company;
+                _IssuerCompanyPersonList = issuerCompany?.CompanyPerson_Company
+                    .OrderBy(c => c.Name1)
+                    .ThenBy(c => c.Name2)
+                    .ToList();
+                IssuerCompanyAddressMessage = IssuerCompanyAddress != null
+                    ? string.Empty
+                    : "No issuer company address configured in user settings.";
+            }
+            else
+            {
+                IssuerCompanyAddressMessage = "No user settings found for the current user.";
+            }
+            OnPropertyChanged("IssuerCompanyPersonList");
 
             if (BSOFacilityReservation_Child != null && BSOFacilityReservation_Child.Value != null)
             {
@@ -1219,7 +1231,7 @@ namespace gip.bso.sales
         /// Selected property for CompanyPerson
         /// </summary>
         /// <value>The selected IssuerCompanyPerson</value>
-        [ACPropertySelected(9999, "IssuerCompanyPerson", "en{'TODO: IssuerCompanyPerson'}de{'TODO: IssuerCompanyPerson'}")]
+        [ACPropertySelected(9999, "IssuerCompanyPerson", "en{'Issuer Company Person'}de{'Emittentenfirmenperson'}")]
         public CompanyPerson SelectedIssuerCompanyPerson
         {
             get
@@ -2324,9 +2336,11 @@ namespace gip.bso.sales
 
         #region Invoice
 
-        [ACMethodCommand(DeliveryNote.ClassName, "en{'Create Invoice'}de{'Rechnung erstellen'}", (short)MISort.Cancel)]
+        [ACMethodCommand(DeliveryNote.ClassName, "en{'Create Invoice'}de{'Rechnung erstellen'}", 801)]
         public void CreateInvoice()
         {
+            if (!IsEnabledCreateInvoice())
+                return;
             if (!PreExecute("CreateInvoice"))
                 return;
             if (Messages.Question(this, "Question50060", Global.MsgResult.Yes, false, CurrentOutOrder.OutOrderNo) == Global.MsgResult.Yes)

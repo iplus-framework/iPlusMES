@@ -412,6 +412,13 @@ namespace gip.mes.maintenance
                 result = result.Where(c => c.MDMaintOrderStateID == CurrentMaintOrderStateFilter.MDMaintOrderStateID);
             }
 
+            if (MaintOrderDateTime.HasValue)
+            {
+                DateTime dateFrom = MaintOrderDateTime.Value.Date;
+                DateTime dateTo = dateFrom.AddDays(1);
+                result = result.Where(c => c.InsertDate >= dateFrom && c.InsertDate < dateTo);
+            }
+
             if (ShowMyTasks)
             {
                 result = result.Where(c => c.MaintOrderAssignment_MaintOrder.Any(x => x.VBUserID == Root.Environment.User.VBUserID && x.IsActive)
@@ -718,45 +725,52 @@ namespace gip.mes.maintenance
         [ACMethodInteraction("MaintOrder", "en{'Navigate to visualisation'}de{'Navigiere zur Visualisierung'}", 310, true, "CurrentMaintOrder")]
         public void NavigateToVisualisation()
         {
-            //bool startNewBSO = false;
-            //if (_BSOAlarmPresenter != null)
-            //    return;
-            //_DelegateFocus = null;
-            //_DelegatedMaintOrder = null;
+            if (SelectedMaintOrder == null || Root == null || Root.RootPageWPF == null)
+                return;
 
-            //IACBSOAlarmPresenter alarmPresenter = null;
-            //if (ACUrlHelper.IsUrlDynamicInstance(SelectedMaintOrder.ComponentACUrl))
-            //{
-            //    alarmPresenter = Root.Businessobjects.FindChildComponents<BSOProcessControl>(c => c is BSOProcessControl, null, 1).FirstOrDefault();
-            //    startNewBSO = alarmPresenter == null;
-            //    if (startNewBSO)
-            //        this.Root.RootPageWPF.StartBusinessobject(Const.BusinessobjectsACUrl + ACUrlHelper.Delimiter_Start + CN_BSOProcessControl, null);
-            //    alarmPresenter = Root.Businessobjects.FindChildComponents<BSOProcessControl>(c => c is BSOProcessControl, null, 1).FirstOrDefault();
-            //}
-            //else
-            //{
-            //    alarmPresenter = Root.Businessobjects.FindChildComponents<BSOVisualisationStudio>(c => c is BSOVisualisationStudio, null, 1).FirstOrDefault();
-            //    startNewBSO = alarmPresenter == null;
-            //    if (startNewBSO)
-            //        this.Root.RootPageWPF.StartBusinessobject(Const.BusinessobjectsACUrl + ACUrlHelper.Delimiter_Start + CN_BSOVisualisation, null);
-            //    alarmPresenter = Root.Businessobjects.FindChildComponents<BSOVisualisationStudio>(c => c is BSOVisualisationStudio, null, 1).FirstOrDefault();
-            //}
-            //if (alarmPresenter == null)
-            //    return;
-            //if (startNewBSO)
-            //{
-            //    _BSOAlarmPresenter = alarmPresenter;
-            //    _DelegatedMaintOrder = SelectedMaintOrder;
-            //    // Wait until view is loaded
-            //    _BSOAlarmPresenter.ACActionEvent += AlarmPresenter_ACActionEvent;
-            //}
-            //else
-            //    SwitchToViewOnAlarm(alarmPresenter, SelectedMaintOrder);
+            string acUrl = SelectedMaintOrder.MaintACClass?.ACClassACUrl;
+            if (string.IsNullOrEmpty(acUrl))
+                return;
+
+            bool startNewBSO = false;
+            if (_BSOAlarmPresenter != null)
+                return;
+            _DelegateFocus = null;
+            _DelegatedMaintOrder = null;
+
+            IACBSOAlarmPresenter alarmPresenter = null;
+            if (ACUrlHelper.IsUrlDynamicInstance(acUrl))
+            {
+                alarmPresenter = Root.Businessobjects.FindChildComponents<BSOProcessControl>(c => c is BSOProcessControl, null, 1).FirstOrDefault();
+                startNewBSO = alarmPresenter == null;
+                if (startNewBSO)
+                    this.Root.RootPageWPF.StartBusinessobject(Const.BusinessobjectsACUrl + ACUrlHelper.Delimiter_Start + CN_BSOProcessControl, null);
+                alarmPresenter = Root.Businessobjects.FindChildComponents<BSOProcessControl>(c => c is BSOProcessControl, null, 1).FirstOrDefault();
+            }
+            else
+            {
+                alarmPresenter = Root.Businessobjects.FindChildComponents<BSOVisualisationStudio>(c => c is BSOVisualisationStudio, null, 1).FirstOrDefault();
+                startNewBSO = alarmPresenter == null;
+                if (startNewBSO)
+                    this.Root.RootPageWPF.StartBusinessobject(Const.BusinessobjectsACUrl + ACUrlHelper.Delimiter_Start + CN_BSOVisualisation, null);
+                alarmPresenter = Root.Businessobjects.FindChildComponents<BSOVisualisationStudio>(c => c is BSOVisualisationStudio, null, 1).FirstOrDefault();
+            }
+            if (alarmPresenter == null)
+                return;
+            if (startNewBSO)
+            {
+                _BSOAlarmPresenter = alarmPresenter;
+                _DelegatedMaintOrder = SelectedMaintOrder;
+                _BSOAlarmPresenter.ACActionEvent += AlarmPresenter_ACActionEvent;
+            }
+            else
+                SwitchToViewOnAlarm(alarmPresenter, SelectedMaintOrder);
         }
 
         public bool IsEnabledNavigateToVisualisation()
         {
-            return SelectedMaintOrder != null;
+            return SelectedMaintOrder != null
+                && !string.IsNullOrEmpty(SelectedMaintOrder.MaintACClass?.ACClassACUrl);
         }
 
         private void AlarmPresenter_ACActionEvent(object sender, ACActionArgs e)
@@ -813,16 +827,16 @@ namespace gip.mes.maintenance
 
         private Msg CreateMsgFromMaintOrder(MaintOrder maintOrder)
         {
-            //if (maintOrder != null)
-            //{
-            //    IACComponent instance = this.ACUrlCommand(maintOrder.ComponentACUrl) as IACComponent;
-            //    if (instance != null)
-            //    {
-            //        //instance.ACUrlCommand(ACUrlHelper.Delimiter_InvokeMethod + nameof(PAClassPhysicalBase.SwitchToManual));
-            //        //instance.ACUrlCommand(ACUrlHelper.Delimiter_InvokeMethod + nameof(PAClassPhysicalBase.SwitchToMaintenance));
-            //        return new Msg("Maintenance", instance, eMsgLevel.Info, "", "", 0);
-            //    }
-            //}
+            if (maintOrder != null)
+            {
+                string acUrl = maintOrder.MaintACClass?.ACClassACUrl;
+                if (!string.IsNullOrEmpty(acUrl))
+                {
+                    IACComponent instance = this.ACUrlCommand(acUrl) as IACComponent;
+                    if (instance != null)
+                        return new Msg("Maintenance", instance, eMsgLevel.Info, "", "", 0);
+                }
+            }
             return new Msg("Maintenance", this, eMsgLevel.Info, "", "", 0);
         }
 

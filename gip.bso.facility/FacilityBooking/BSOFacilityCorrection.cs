@@ -217,7 +217,7 @@ namespace gip.bso.facility
         [ACMethodCommand("BookingParameter", "en{'Change Unit'}de{'Einheit ändern'}", 701, true)]
         public void ChangeUnit()
         {
-            //TODO: CurrentBookingParameter.BookingType = ACFacilityManager.DefaultMDFacilityBookingType(MDFacilityBookingType.FacitlityBookingType.ChangeStorageUnit);
+            CurrentBookingParameter.BookingType = GlobalApp.FacilityBookingType.ChangeStorageUnit;
             ACFacilityManager.BookFacility(CurrentBookingParameter, this.DatabaseApp);
         }
 
@@ -239,7 +239,7 @@ namespace gip.bso.facility
         [ACMethodCommand("BookingParameter", "en{'Stock Correction'}de{'Bestandskorrektur'}", 702, true)]
         public void FacilityStockCorrection()
         {
-            //TODO: CurrentBookingParameter.BookingType = ACFacilityManager.DefaultMDFacilityBookingType(MDFacilityBookingType.FacitlityBookingType.StockCorrection);
+            CurrentBookingParameter.BookingType = GlobalApp.FacilityBookingType.StockCorrection;
             ACFacilityManager.BookFacility(CurrentBookingParameter, this.DatabaseApp);
         }
         /// <summary>
@@ -257,7 +257,7 @@ namespace gip.bso.facility
         [ACMethodCommand("BookingParameter", "en{'Material Stock = 0'}de{'Materialbestand = 0'}", 703, true)]
         public void MaterialZero()
         {
-            //TODO: CurrentBookingParameter.BookingType = ACFacilityManager.DefaultMDFacilityBookingType(MDFacilityBookingType.FacitlityBookingType.ZeroStock_Facility_BulkMaterial);
+            CurrentBookingParameter.BookingType = GlobalApp.FacilityBookingType.ZeroStock_Facility_BulkMaterial;
             ACFacilityManager.BookFacility(CurrentBookingParameter, this.DatabaseApp);
         }
         /// <summary>
@@ -275,7 +275,7 @@ namespace gip.bso.facility
         [ACMethodCommand("BookingParameter", "en{'Storage Bin Stock = 0'}de{'Lagerplatzbestand = 0'}", 704, true)]
         public void FacilityZero()
         {
-            //TODO: CurrentBookingParameter.BookingType = ACFacilityManager.DefaultMDFacilityBookingType(MDFacilityBookingType.FacitlityBookingType.ZeroStock_FacilityCharge);
+            CurrentBookingParameter.BookingType = GlobalApp.FacilityBookingType.ZeroStock_FacilityCharge;
             ACFacilityManager.BookFacility(CurrentBookingParameter, this.DatabaseApp);
         }
         /// <summary>
@@ -295,7 +295,7 @@ namespace gip.bso.facility
         [ACMethodCommand("BookingParameter", "en{'Completeadjustment Quantity with Weight'}de{'Gesamtabgleich Menge mit Gewicht'}", 705, true)]
         public void MatchingWeightWithQuantityAll()
         {
-            //TODO: CurrentBookingParameter.BookingType = ACFacilityManager.DefaultMDFacilityBookingType(MDFacilityBookingType.FacitlityBookingType.MatchingFacilityChargeQuantitiesAll);
+            CurrentBookingParameter.BookingType = GlobalApp.FacilityBookingType.MatchingFacilityChargeQuantitiesAll;
             ACFacilityManager.BookFacility(CurrentBookingParameter, this.DatabaseApp);
         }
 
@@ -314,7 +314,7 @@ namespace gip.bso.facility
         [ACMethodCommand("BookingParameter", "en{'Completeadjustment Quantity with Weight Material'}de{'Abgleich Menge mit Gewicht Material'}", 706, true)]
         public void MatchingWeightWithQuantityMaterial()
         {
-            //TODO: CurrentBookingParameter.BookingType = ACFacilityManager.DefaultMDFacilityBookingType(MDFacilityBookingType.FacitlityBookingType.MatchingFacilityChargeQuantites);
+            CurrentBookingParameter.BookingType = GlobalApp.FacilityBookingType.MatchingFacilityChargeQuantities;
             ACFacilityManager.BookFacility(CurrentBookingParameter, this.DatabaseApp);
         }
 
@@ -333,7 +333,7 @@ namespace gip.bso.facility
         [ACMethodCommand("BookingParameter", "en{'Adjustment Stock all Facilitylocation'}de{'Abgleich Bestände für alle Lagerplätze'}", 707, true)]
         public void MatchingStockAll()
         {
-            //TODO: CurrentBookingParameter.BookingType = ACFacilityManager.DefaultMDFacilityBookingType(MDFacilityBookingType.FacitlityBookingType.MatchingFacilityStockAll);
+            CurrentBookingParameter.BookingType = GlobalApp.FacilityBookingType.MatchingFacilityStockAll;
             ACFacilityManager.BookFacility(CurrentBookingParameter, this.DatabaseApp);
         }
 
@@ -352,7 +352,7 @@ namespace gip.bso.facility
         [ACMethodCommand("BookingParameter", "en{'Adjustment Stock definite Facilitylocation'}de{'Abgleich Bestände für bestimmten Lagerplatz'}", 708, true)]
         public void MatchingStockFacility()
         {
-            //TODO: CurrentBookingParameter.BookingType = ACFacilityManager.DefaultMDFacilityBookingType(MDFacilityBookingType.FacitlityBookingType.MatchingFacilityStock);
+            CurrentBookingParameter.BookingType = GlobalApp.FacilityBookingType.MatchingFacilityStock;
             ACFacilityManager.BookFacility(CurrentBookingParameter, this.DatabaseApp);
         }
 
@@ -372,7 +372,7 @@ namespace gip.bso.facility
         [ACMethodCommand("BookingParameter", "en{'Adjustment Stock all Material'}de{'Abgleich Bestände für alle Material'}", 709, true)]
         public void MatchingMaterialInwardFacilityChargeAll()
         {
-            //TODO: CurrentBookingParameter.BookingType = ACFacilityManager.DefaultMDFacilityBookingType(MDFacilityBookingType.FacitlityBookingType.MatchingCostRateMaterialInwardFacilityChargeAll);
+            CurrentBookingParameter.BookingType = GlobalApp.FacilityBookingType.MatchingMaterialStockAll;
             ACFacilityManager.BookFacility(CurrentBookingParameter, this.DatabaseApp);
         }
 
@@ -391,7 +391,7 @@ namespace gip.bso.facility
         [ACMethodCommand("BookingParameter", "en{'Adjustment Stock definite Material'}de{'Abgleich Bestände für bestimmtes Material'}", 710, true)]
         public void MatchingStockMaterialMaterial()
         {
-            //TODO: CurrentBookingParameter.BookingType = ACFacilityManager.DefaultMDFacilityBookingType(MDFacilityBookingType.FacitlityBookingType.MatchingCostRateMaterialInwardFacilityCharge);
+            CurrentBookingParameter.BookingType = GlobalApp.FacilityBookingType.MatchingMaterialStock;
             ACFacilityManager.BookFacility(CurrentBookingParameter, this.DatabaseApp);
         }
 
@@ -413,7 +413,7 @@ namespace gip.bso.facility
         [ACMethodCommand("BookingParameter", "en{'Adjustment Costrate'}de{'Korrektur Kostensatz'}", 711, true)]
         public void CorrectionCostRateAll()
         {
-            //TODO: CurrentBookingParameter.BookingType = ACFacilityManager.DefaultMDFacilityBookingType(MDFacilityBookingType.FacitlityBookingType.CorrectionCostRateAll);
+            CurrentBookingParameter.BookingType = GlobalApp.FacilityBookingType.CorrectionCostRateAll;
             ACFacilityManager.BookFacility(CurrentBookingParameter, this.DatabaseApp);
         }
 
@@ -433,7 +433,7 @@ namespace gip.bso.facility
         [ACMethodCommand("BookingParameter", "en{'Adjustment Costrate definite Material'}de{'Korrektur Kostensatz für bestimmtes Material'}", 712, true)]
         public void CorrectionCostRateMaterial()
         {
-            //TODO: CurrentBookingParameter.BookingType = ACFacilityManager.DefaultMDFacilityBookingType(MDFacilityBookingType.FacitlityBookingType.CorrectionCostRateMaterial);
+            CurrentBookingParameter.BookingType = GlobalApp.FacilityBookingType.CorrectionCostRateMaterial;
             ACFacilityManager.BookFacility(CurrentBookingParameter, this.DatabaseApp);
         }
 
@@ -453,7 +453,24 @@ namespace gip.bso.facility
         /// </summary>
         public void NewChargeNo()
         {
-            // TODO:
+            if (!IsEnabledNewChargeNo())
+                return;
+
+            FacilityCharge charge = CurrentBookingParameter?.InwardFacilityCharge ?? CurrentFacilityCharge;
+            if (charge == null || charge.Material == null)
+                return;
+            if (charge.EntityState != System.Data.EntityState.Added && !ACSaveChanges())
+                return;
+
+            string secondaryKey = Root.NoManager.GetNewNo(Database, typeof(FacilityLot), FacilityLot.NoColumnName, FacilityLot.FormatNewNo, this);
+            FacilityLot lot = FacilityLot.NewACObject(DatabaseApp, charge, secondaryKey);
+            lot.Material = charge.Material;
+            DatabaseApp.FacilityLot.AddObject(lot);
+            charge.FacilityLot = lot;
+            if (CurrentBookingParameter != null)
+                CurrentBookingParameter.InwardFacilityLot = lot;
+            OnPropertyChanged(nameof(CurrentFacilityCharge));
+            OnPropertyChanged("CurrentBookingParameter");
         }
 
         /// <summary>
@@ -462,7 +479,8 @@ namespace gip.bso.facility
         /// <returns><c>true</c> if [is enabled new charge no]; otherwise, <c>false</c>.</returns>
         public bool IsEnabledNewChargeNo()
         {
-            return true;
+            FacilityCharge charge = CurrentBookingParameter?.InwardFacilityCharge ?? CurrentFacilityCharge;
+            return charge != null && charge.Material != null;
         }
 
         /// <summary>
@@ -470,7 +488,20 @@ namespace gip.bso.facility
         /// </summary>
         public void NewSplitChargeNo()
         {
-            //CurrentBookingParameter.InwardFacilityCharge.FacilityLot.LotNo = ACFacilityManager.GenerateSplitChargeNo(CurrentBookingParameter.InwardFacilityCharge);
+            if (!IsEnabledNewSplitChargeNo())
+                return;
+
+            FacilityCharge charge = CurrentBookingParameter?.OutwardFacilityCharge ?? CurrentBookingParameter?.InwardFacilityCharge ?? CurrentFacilityCharge;
+            if (charge == null)
+                return;
+
+            int splitNo;
+            if (charge.FacilityLotID.HasValue)
+                splitNo = (DatabaseApp.FacilityCharge.Where(c => c.FacilityLotID == charge.FacilityLotID).Max(c => (int?)c.SplitNo) ?? 0) + 1;
+            else
+                splitNo = (DatabaseApp.FacilityCharge.Where(c => c.MaterialID == charge.MaterialID && c.FacilityID == charge.FacilityID && !c.NotAvailable).Max(c => (int?)c.SplitNo) ?? 0) + 1;
+            CurrentBookingParameter.InwardSplitNo = splitNo;
+            OnPropertyChanged("CurrentBookingParameter");
         }
 
         /// <summary>
@@ -479,7 +510,7 @@ namespace gip.bso.facility
         /// <returns><c>true</c> if [is enabled new split charge no]; otherwise, <c>false</c>.</returns>
         public bool IsEnabledNewSplitChargeNo()
         {
-            return CurrentBookingParameter.InwardFacilityCharge != null;
+            return (CurrentBookingParameter?.OutwardFacilityCharge ?? CurrentBookingParameter?.InwardFacilityCharge ?? CurrentFacilityCharge) != null;
         }
 
         #endregion

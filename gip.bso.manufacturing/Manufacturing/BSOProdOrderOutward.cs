@@ -990,7 +990,7 @@ namespace gip.bso.manufacturing
 
         #endregion
 
-        [ACMethodInteraction("", "en{'Correct posting'}de{'Korrekte Buchung'}", 660, true, nameof(SelectedOutwardFacilityBookingCharge))]
+        [ACMethodInteraction("", "en{'Correct posting'}de{'Korrigiere Buchung'}", 660, true, nameof(SelectedOutwardFacilityBookingCharge))]
         public void CorrectBooking()
         {
             if (SelectedOutwardFacilityBookingCharge == null)

@@ -321,7 +321,8 @@
         public const string TermsOfPayment = "en{'Terms of Payment'}de{'Zahlungsbedingungen'}";
         public const string BillingCompanyAddress = "en{'Billing Address'}de{'Rechnungsadresse'}";
         public const string DeliveryCompanyAddress = "en{'Delivery Address'}de{'Lieferadresse'}";
-        public const string PlanningMR = "en{'Template schedules'}de{'Vorlagepläne'}";
+        public const string PlanningMR = "en{'MRP Planning'}de{'MRP-Planung'}";
+        public const string TemplateSchedule = "en{'Template schedules'}de{'Vorlagepläne'}";
 
         public const string Search = "en{'Search'}de{'Suchen'}";
         public const string Load = "en{'Load'}de{'Laden'}";

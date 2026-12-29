@@ -658,7 +658,7 @@ namespace gip.bso.manufacturing
         }
 
         private bool _ShowAllInOrderLines;
-        [ACPropertyInfo(511, nameof(ShowAllInOrderLines), "en{'Show of all Purchase orders'}de{'Von allen Bestellungen anzeigen'}")]
+        [ACPropertyInfo(531, nameof(ShowAllInOrderLines), "en{'Show of all Purchase orders'}de{'Von allen Bestellungen anzeigen'}")]
         public bool ShowAllInOrderLines
         {
             get
@@ -698,7 +698,7 @@ namespace gip.bso.manufacturing
 
         #region Production Order
         private VD.ProdOrderPartslist _SelectedProdOrderPartslist;
-        [ACPropertySelected(506, nameof(ProdOrderPartslist), "en{'Purchase Order'}de{'Bestellung'}")]
+        [ACPropertySelected(512, nameof(ProdOrderPartslist), "en{'Purchase Order'}de{'Bestellung'}")]
         public VD.ProdOrderPartslist SelectedProdOrderPartslist
         {
             get
@@ -717,7 +717,7 @@ namespace gip.bso.manufacturing
 
 
         private List<VD.ProdOrderPartslist> _ProdOrderPartslistList;
-        [ACPropertyList(507, nameof(ProdOrderPartslist))]
+        [ACPropertyList(513, nameof(ProdOrderPartslist))]
         public List<VD.ProdOrderPartslist> ProdOrderPartslistList
         {
             get
@@ -729,7 +729,7 @@ namespace gip.bso.manufacturing
         }
 
         private double _ProdOrderPartslistQuantityUOM;
-        [ACPropertyInfo(510, nameof(ProdOrderPartslistQuantityUOM), "en{'Production order size'}de{'Auftragsgröße'}")]
+        [ACPropertyInfo(514, nameof(ProdOrderPartslistQuantityUOM), "en{'Production order size'}de{'Auftragsgröße'}")]
         public double ProdOrderPartslistQuantityUOM
         {
             get
@@ -941,6 +941,8 @@ namespace gip.bso.manufacturing
         [ACMethodCommand(nameof(GenerateProductionOrder), "en{'Create production order'}de{'Produktionsauftrag erstellen'}", 810, true)]
         public void GenerateProductionOrder()
         {
+            if (SelectedPreparedMaterial == null || SelectedPreparedMaterial.Material == null)
+                return;
             Partslist partsList = SelectedPreparedMaterial.Material.Partslist_Material.Where(c => c.IsEnabled || (c.IsInEnabledPeriod != null && c.IsInEnabledPeriod.Value)).FirstOrDefault();
             if (partsList == null)
             {
@@ -963,7 +965,7 @@ namespace gip.bso.manufacturing
 
             // Update SelectedPreparedMaterial
             SelectedPreparedMaterial.PickingPosQuantityUOM += prodOrderPartslist.TargetQuantity;
-            SelectedPreparedMaterial.MissingQuantityUOM = ProdOrderPartslistQuantityUOM - SelectedPreparedMaterial.PickingPosQuantityUOM;
+            SelectedPreparedMaterial.MissingQuantityUOM = SelectedPreparedMaterial.TargetQuantityUOM - SelectedPreparedMaterial.PickingPosQuantityUOM;
             _PreparedMaterialList = _PreparedMaterialList.ToList();
 
             // Update SelectedTargetStorageBin

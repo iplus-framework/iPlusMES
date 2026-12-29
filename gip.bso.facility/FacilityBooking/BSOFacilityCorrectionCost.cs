@@ -218,7 +218,7 @@ namespace gip.bso.facility
         [ACMethodCommand("BookingParameter", "en{'Adjustment Costrate'}de{'Korrektur Kostensatz'}", 701, true)]
         public void CorrectionCostRateAll()
         {
-            //TODO: CurrentBookingParameter.BookingType = ACFacilityManager.DefaultMDFacilityBookingType(MDFacilityBookingType.FacitlityBookingType.CorrectionCostRateAll);
+            CurrentBookingParameter.BookingType = GlobalApp.FacilityBookingType.CorrectionCostRateAll;
             ACFacilityManager.BookFacility(CurrentBookingParameter, this.DatabaseApp);
         }
 
@@ -238,7 +238,7 @@ namespace gip.bso.facility
         [ACMethodCommand("BookingParameter", "en{'Adjustment Costrate definite Material'}de{'Korrektur Kostensatz bestimmtes Material'}", 702, true)]
         public void CorrectionCostRateMaterial()
         {
-            //TODO: CurrentBookingParameter.BookingType = ACFacilityManager.DefaultMDFacilityBookingType(MDFacilityBookingType.FacitlityBookingType.CorrectionCostRateMaterial);
+            CurrentBookingParameter.BookingType = GlobalApp.FacilityBookingType.CorrectionCostRateMaterial;
             ACFacilityManager.BookFacility(CurrentBookingParameter, this.DatabaseApp);
         }
 

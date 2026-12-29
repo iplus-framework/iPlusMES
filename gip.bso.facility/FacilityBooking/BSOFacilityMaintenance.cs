@@ -244,7 +244,7 @@ namespace gip.bso.facility
         [ACMethodCommand("BookingParameter", "en{'Completeadjustment Quantity with Weight'}de{'Gesamtabgleich Menge mit Gewicht'}", 701, true)]
         public void MatchingWeightWithQuantityAll()
         {
-            //TODO: CurrentBookingParameter.BookingType = ACFacilityManager.DefaultMDFacilityBookingType(MDFacilityBookingType.FacitlityBookingType.MatchingFacilityChargeQuantitiesAll);
+            CurrentBookingParameter.BookingType = GlobalApp.FacilityBookingType.MatchingFacilityChargeQuantitiesAll;
             ACFacilityManager.BookFacility(CurrentBookingParameter, this.DatabaseApp);
         }
 
@@ -263,7 +263,7 @@ namespace gip.bso.facility
         [ACMethodCommand("BookingParameter", "en{'Adjustment Quantity with Weight'}de{'Abgleich Menge mit Gewicht'}", 702, true)]
         public void MatchingWeightWithQuantityMaterial()
         {
-            //TODO: CurrentBookingParameter.BookingType = ACFacilityManager.DefaultMDFacilityBookingType(MDFacilityBookingType.FacitlityBookingType.MatchingFacilityChargeQuantites);
+            CurrentBookingParameter.BookingType = GlobalApp.FacilityBookingType.MatchingFacilityChargeQuantities;
             ACFacilityManager.BookFacility(CurrentBookingParameter, this.DatabaseApp);
         }
 
@@ -282,7 +282,7 @@ namespace gip.bso.facility
         [ACMethodCommand("BookingParameter", "en{'Adjustment all Facilitylocation'}de{'Abgleich alle Lagerplätze'}", 703, true)]
         public void MatchingStockAll()
         {
-            //TODO: CurrentBookingParameter.BookingType = ACFacilityManager.DefaultMDFacilityBookingType(MDFacilityBookingType.FacitlityBookingType.MatchingFacilityInwardFacilityChargeAll);
+            CurrentBookingParameter.BookingType = GlobalApp.FacilityBookingType.MatchingFacilityStockAll;
             ACFacilityManager.BookFacility(CurrentBookingParameter, this.DatabaseApp);
         }
 
@@ -301,7 +301,7 @@ namespace gip.bso.facility
         [ACMethodCommand("BookingParameter", "en{'Adjustment definite Facilitylocation'}de{'Abgleich bestimmter Lagerplatz'}", 704, true)]
         public void MatchingStockFacility()
         {
-            //TODO: CurrentBookingParameter.BookingType = ACFacilityManager.DefaultMDFacilityBookingType(MDFacilityBookingType.FacitlityBookingType.MatchingFacilityInwardFacilityChargeOneFacility);
+            CurrentBookingParameter.BookingType = GlobalApp.FacilityBookingType.MatchingFacilityStock;
             ACFacilityManager.BookFacility(CurrentBookingParameter, this.DatabaseApp);
         }
 
@@ -320,7 +320,7 @@ namespace gip.bso.facility
         [ACMethodCommand("BookingParameter", "en{'Adjustment Stock'}de{'Abgleich Bestände'}", 705, true)]
         public void MatchingMaterialInwardFacilityChargeAll()
         {
-            //TODO: CurrentBookingParameter.BookingType = ACFacilityManager.DefaultMDFacilityBookingType(MDFacilityBookingType.FacitlityBookingType.MatchingMaterialInwardFacilityChargeAll);
+            CurrentBookingParameter.BookingType = GlobalApp.FacilityBookingType.MatchingMaterialStockAll;
             ACFacilityManager.BookFacility(CurrentBookingParameter, this.DatabaseApp);
         }
 
@@ -339,7 +339,7 @@ namespace gip.bso.facility
         [ACMethodCommand("BookingParameter", "en{'Adjustment Stock definite Material'}de{'Abgleich Bestände bestimmtes Material'}", 706, true)]
         public void MatchingStockMaterialMaterial()
         {
-            //TODO: CurrentBookingParameter.BookingType = ACFacilityManager.DefaultMDFacilityBookingType(MDFacilityBookingType.FacitlityBookingType.MatchingMaterialInwardFacilityChargeOneMaterial);
+            CurrentBookingParameter.BookingType = GlobalApp.FacilityBookingType.MatchingMaterialStock;
             ACFacilityManager.BookFacility(CurrentBookingParameter, this.DatabaseApp);
         }
 

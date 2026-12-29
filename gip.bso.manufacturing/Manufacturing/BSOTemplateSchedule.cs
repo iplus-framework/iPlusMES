@@ -11,7 +11,7 @@ using static gip.core.datamodel.Global;
 
 namespace gip.bso.manufacturing
 {
-    [ACClassInfo(Const.PackName_VarioManufacturing, ConstApp.PlanningMR, Global.ACKinds.TACBSO, Global.ACStorableTypes.NotStorable, true, true, Const.QueryPrefix + PlanningMR.ClassName)]
+    [ACClassInfo(Const.PackName_VarioManufacturing, ConstApp.TemplateSchedule, Global.ACKinds.TACBSO, Global.ACStorableTypes.NotStorable, true, true, Const.QueryPrefix + PlanningMR.ClassName)]
     public class BSOTemplateSchedule : ACBSOvbNav
     {
         #region const

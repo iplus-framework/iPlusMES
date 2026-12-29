@@ -1510,7 +1510,7 @@ namespace gip.bso.purchasing
         /// Selected property for FacilityCharge
         /// </summary>
         /// <value>The selected PreBookingAvailableQuants</value>
-        [ACPropertySelected(500, "PropertyGroupName", "en{'TODO: PreBookingAvailableQuants'}de{'TODO: PreBookingAvailableQuants'}")]
+        [ACPropertySelected(500, "PropertyGroupName", "en{'Available quant'}de{'Verfügbares Quant'}")]
         public FacilityCharge SelectedPreBookingAvailableQuants
         {
             get
@@ -1989,8 +1989,18 @@ namespace gip.bso.purchasing
         [ACMethodInteraction(DeliveryNote.ClassName, "en{'Ready'}de{'Fertig'}", 600, false, "", Global.ACKinds.MSMethodPrePost)]
         public void DeliveryNoteReady()
         {
-            if (!PreExecute("DeliveryNoteReady")) return;
-            // TODO: 
+            if (!IsEnabledDeliveryNoteReady())
+                return;
+            if (!PreExecute("DeliveryNoteReady"))
+                return;
+            MDDelivNoteState state = DatabaseApp.MDDelivNoteState
+                .FirstOrDefault(c => c.MDDelivNoteStateIndex == (short)MDDelivNoteState.DelivNoteStates.InProcess);
+            if (state != null)
+            {
+                CurrentDeliveryNote.MDDelivNoteState = state;
+                ACSaveChanges();
+                OnPropertyChanged(nameof(CurrentDeliveryNote));
+            }
             PostExecute("DeliveryNoteReady");
         }
 
@@ -2000,18 +2010,22 @@ namespace gip.bso.purchasing
         /// <returns><c>true</c> if [is enabled delivery note ready]; otherwise, <c>false</c>.</returns>
         public bool IsEnabledDeliveryNoteReady()
         {
-            // TODO: 
-            return true;
+            return CurrentDeliveryNote != null
+                && CurrentDeliveryNote.MDDelivNoteState != null
+                && CurrentDeliveryNote.MDDelivNoteState.DelivNoteState == MDDelivNoteState.DelivNoteStates.Created;
         }
 
         /// <summary>
         /// Delivereds this instance.
         /// </summary>
-        [ACMethodCommand(DeliveryNote.ClassName, "en{'Set Deliverd'}de{'Geliefert setzen'}", 601, true, Global.ACKinds.MSMethodPrePost)]
+        [ACMethodCommand(DeliveryNote.ClassName, "en{'Set Delivered'}de{'Geliefert setzen'}", 601, true, Global.ACKinds.MSMethodPrePost)]
         public void Delivered()
         {
-            if (!PreExecute("Delivered")) return;
-            // TODO: 
+            if (!IsEnabledDelivered())
+                return;
+            if (!PreExecute("Delivered"))
+                return;
+            CompleteInDeliveryNote();
             PostExecute("Delivered");
         }
 
@@ -2021,8 +2035,7 @@ namespace gip.bso.purchasing
         /// <returns><c>true</c> if [is enabled delivered]; otherwise, <c>false</c>.</returns>
         public bool IsEnabledDelivered()
         {
-            // TODO: 
-            return true;
+            return IsEnabledCompleteInDeliveryNote();
         }
 
         [ACMethodCommand(DeliveryNote.ClassName, "en{'Cancel Delivery Note'}de{'Storniere Lieferschein'}", (short)MISort.Cancel)]
@@ -2533,7 +2546,7 @@ namespace gip.bso.purchasing
         {
             if (CurrentDeliveryNotePos == null
                 || CurrentDeliveryNotePos.InOrderPos == null
-                || FacilityPreBookingList.Any())
+                || (FacilityPreBookingList != null && FacilityPreBookingList.Any()))
                 return false;
             return true;
         }
@@ -2567,13 +2580,14 @@ namespace gip.bso.purchasing
         [ACMethodInteraction("FacilityPreBooking", "en{'Post Item'}de{'Buche Position'}", (short)MISort.New, true, "SelectedFacilityPreBooking", Global.ACKinds.MSMethodPrePost)]
         public virtual void BookDeliveryPos()
         {
-            if (!PreExecute("BookDeliveryPos")) return;
-            PostExecute("BookDeliveryPos");
+            if (!IsEnabledBookDeliveryPos())
+                return;
+            BookCurrentACMethodBooking();
         }
 
         public bool IsEnabledBookDeliveryPos()
         {
-            return true;
+            return IsEnabledBookCurrentACMethodBooking();
         }
 
         [ACMethodInteraction("FacilityPreBooking", "en{'Post'}de{'Buchen'}", (short)MISort.New, true, "SelectedFacilityPreBooking", Global.ACKinds.MSMethodPrePost)]

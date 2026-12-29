@@ -218,7 +218,7 @@ namespace gip.bso.facility
         public void OutOrderPosOutwardMovement()
         {
             if (!PreExecute("OutOrderPosOutwardMovement")) return;
-            //TODO: CurrentBookingParameter.BookingType = _FacilityManager.DefaultMDFacilityBookingType(MDFacilityBookingType.FacitlityBookingType.OutOrderPosOutwardMovement);
+            CurrentBookingParameter.BookingType = GlobalApp.FacilityBookingType.OutOrderPosOutwardMovement;
             ACFacilityManager.BookFacility(CurrentBookingParameter, this.DatabaseApp);
             PostExecute("OutOrderPosOutwardMovement");
         }
@@ -240,7 +240,7 @@ namespace gip.bso.facility
         public void OutOrderPosActivate()
         {
             if (!PreExecute("OutOrderPosActivate")) return;
-            //TODO: CurrentBookingParameter.BookingType = _FacilityManager.DefaultMDFacilityBookingType(MDFacilityBookingType.FacitlityBookingType.OutOrderPosActivate);
+            CurrentBookingParameter.BookingType = GlobalApp.FacilityBookingType.OutOrderPosActivate;
             ACFacilityManager.BookFacility(CurrentBookingParameter, this.DatabaseApp);
             PostExecute("OutOrderPosActivate");
         }

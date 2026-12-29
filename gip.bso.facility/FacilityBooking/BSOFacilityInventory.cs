@@ -987,28 +987,35 @@ namespace gip.bso.facility
             {
                 if (_SelectedFacilityInventoryPos != value)
                 {
+                    if (_SelectedFacilityInventoryPos != null)
+                    {
+                        _SelectedFacilityInventoryPos.PropertyChanged -= SelectedFacilityInventoryPos_PropertyChanged;
+                    }
                     _SelectedFacilityInventoryPos = value;
                     if (_SelectedFacilityInventoryPos != null)
                     {
-                        _SelectedFacilityInventoryPos.PropertyChanged -= _SelectedFacilityInventoryPos_PropertyChanged;
-                        _SelectedFacilityInventoryPos.PropertyChanged += _SelectedFacilityInventoryPos_PropertyChanged;
+                        _SelectedFacilityInventoryPos.PropertyChanged += SelectedFacilityInventoryPos_PropertyChanged;
                     }
                     IsEnabledInventoryPosEdit = IsInventoryPosEnabledEdit();
                     OnPropertyChanged(nameof(SelectedFacilityInventoryPos));
-
-                    if (SelectedFacilityInventoryPos != null)
-                    {
-                        SelectedFacilityInventoryPos.PropertyChanged -= SelectedFacilityInventoryPos_PropertyChanged;
-                        SelectedFacilityInventoryPos.PropertyChanged += SelectedFacilityInventoryPos_PropertyChanged;
-                    }
                     SetInventoryPosFacilityBookingList();
                 }
             }
         }
 
-        private void _SelectedFacilityInventoryPos_PropertyChanged(object sender, PropertyChangedEventArgs e)
+        private bool IsInventoryPosEnabledEdit()
+        {
+            return
+                IsEnabledInventoryEdit
+                && SelectedFacilityInventoryPos != null
+                && SelectedFacilityInventoryPos.MDFacilityInventoryPosState.MDFacilityInventoryPosStateIndex < (short)FacilityInventoryPosStateEnum.Finished;
+        }
+
+        private void SelectedFacilityInventoryPos_PropertyChanged(object sender, PropertyChangedEventArgs e)
         {
             FacilityInventoryPos item = sender as FacilityInventoryPos;
+            if (item == null)
+                return;
             if (e.PropertyName == nameof(item.NotAvailable))
             {
                 if (item.NotAvailable)
@@ -1037,19 +1044,7 @@ namespace gip.bso.facility
                 }
                 OnPropertyChanged(nameof(SelectedFacilityInventoryPos));
             }
-        }
-
-        private bool IsInventoryPosEnabledEdit()
-        {
-            return
-                IsEnabledInventoryEdit
-                && SelectedFacilityInventoryPos != null
-                && SelectedFacilityInventoryPos.MDFacilityInventoryPosState.MDFacilityInventoryPosStateIndex < (short)FacilityInventoryPosStateEnum.Finished;
-        }
-
-        private void SelectedFacilityInventoryPos_PropertyChanged(object sender, PropertyChangedEventArgs e)
-        {
-            if (e.PropertyName == nameof(FacilityInventoryPos.MDFacilityInventoryPosStateID))
+            else if (e.PropertyName == nameof(FacilityInventoryPos.MDFacilityInventoryPosStateID))
             {
                 IsEnabledInventoryPosEdit = IsInventoryPosEnabledEdit();
                 OnPropertyChanged(nameof(SelectedFacilityInventoryPos));
@@ -1896,7 +1891,7 @@ namespace gip.bso.facility
         /// <summary>
         /// News this instance.
         /// </summary>
-        [ACMethodInteraction(nameof(FacilityInventory), Const.New, (short)MISort.New, true, nameof(SelectedFacilityInventory), Global.ACKinds.MSMethodPrePost)]
+        [ACMethodInteraction(nameof(FacilityInventory), "en{'Select position'}de{'Position auswählen'}", (short)MISort.New, true, nameof(SelectedFacilityInventory), Global.ACKinds.MSMethodPrePost)]
         public void SelectPos()
         {
             if (!IsEnabledSelectPos())
@@ -2066,13 +2061,44 @@ namespace gip.bso.facility
         [ACMethodInteraction(nameof(DeletePos), ConstApp.Delete, (short)MISort.Delete, true, nameof(SelectedFacilityInventory), Global.ACKinds.MSMethodPrePost)]
         public void DeletePos()
         {
-            if (!IsEnabledDeletePos())
+            if (!IsEnabledDeletePos() || !PreExecute(nameof(DeletePos)))
                 return;
+
+            FacilityInventoryPos pos = SelectedFacilityInventoryPos;
+            if (pos == null)
+            {
+                PostExecute(nameof(DeletePos));
+                return;
+            }
+
+            MsgWithDetails msg = pos.DeleteACObject(DatabaseApp, false);
+            if (msg != null)
+            {
+                Messages.Msg(msg);
+                PostExecute(nameof(DeletePos));
+                return;
+            }
+
+            _FacilityInventoryPosList?.Remove(pos);
+            if (SelectedFacilityInventory != null)
+            {
+                SelectedFacilityInventory.FacilityInventoryPos_FacilityInventory.Remove(pos);
+                InventoryLinesCount = Math.Max(0d, InventoryLinesCount - 1);
+            }
+            FilteredInventoryLinesCount = Math.Max(0d, FilteredInventoryLinesCount - 1);
+            SelectedFacilityInventoryPos = _FacilityInventoryPosList != null ? _FacilityInventoryPosList.FirstOrDefault() : null;
+            OnPropertyChanged(nameof(FacilityInventoryPosList));
+            PostExecute(nameof(DeletePos));
         }
 
         public bool IsEnabledDeletePos()
         {
-            return SelectedFacilityInventoryPos != null;
+            return
+                SelectedFacilityInventory != null
+                && SelectedFacilityInventory.MDFacilityInventoryState != null
+                && SelectedFacilityInventory.MDFacilityInventoryState.FacilityInventoryState <= FacilityInventoryStateEnum.InProgress
+                && SelectedFacilityInventoryPos != null
+                && !DatabaseApp.FacilityBooking.Any(c => c.FacilityInventoryPosID == SelectedFacilityInventoryPos.FacilityInventoryPosID);
         }
 
         #endregion

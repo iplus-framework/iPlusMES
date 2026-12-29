@@ -119,7 +119,7 @@ namespace gip.bso.sales
 
 
         /// <summary>
-        /// Liste aller Unternehmen, die Lieferanten sind
+        /// Liste aller Unternehmen, die Kunden sind
         /// </summary>
         [ACPropertyList(604, Company.ClassName)]
         public IEnumerable<Company> CompanyList

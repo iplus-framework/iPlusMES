@@ -1265,25 +1265,30 @@ namespace gip.bso.facility
         [ACMethodInteraction(FacilityCharge.ClassName, Const.Delete, (short)MISort.Delete, true, "CurrentFacilityCharge", Global.ACKinds.MSMethodPrePost)]
         public void Delete()
         {
-            return;
+            if (!IsEnabledDelete() || !PreExecute("Delete"))
+                return;
 
-            //if (!PreExecute("Delete")) return;
-            //if (CurrentFacilityCharge == null)
-            //    return;
-            //if (AccessPrimary == null)
-            //    return;
+            FacilityCharge charge = CurrentFacilityCharge;
+            if (charge == null)
+            {
+                PostExecute("Delete");
+                return;
+            }
 
-            //FacilityManager manager = ACFacilityManager as FacilityManager;
-            //Global.ACMethodResultState result = manager.DeleteFacilityCharge(CurrentBookParamNotAvailable, CurrentFacilityCharge, false, this.DatabaseApp);
-            //if (result <= Global.ACMethodResultState.Succeeded)
-            //{
-            //    //(manager as ACMethod).ValidMessage;
-            //    // BSOMsg.AddDetailMessage((manager as ACMethod).ValidMessage);
-            //}
+            MsgWithDetails msg = charge.DeleteACObject(DatabaseApp, true);
+            if (msg != null)
+            {
+                Messages.Msg(msg);
+                PostExecute("Delete");
+                return;
+            }
 
-            //ClearBookingData();
-            //AccessPrimary.NavigateFirst();
-            //PostExecute("Delete");
+            AccessPrimary.NavList.Remove(charge);
+            SelectedFacilityCharge = AccessPrimary.NavList.FirstOrDefault();
+            CurrentFacilityCharge = SelectedFacilityCharge;
+            OnPropertyChanged(nameof(FacilityChargeList));
+            ClearBookingData();
+            PostExecute("Delete");
         }
 
         /// <summary>
@@ -2413,7 +2418,21 @@ namespace gip.bso.facility
         [ACMethodCommand(FacilityCharge.ClassName, "en{'New Charge No.'}de{'Neue Chargennr.'}", 712, true)]
         public void NewChargeNo()
         {
-            // TODO:
+            if (!IsEnabledNewChargeNo())
+                return;
+            if (CurrentFacilityCharge.EntityState != System.Data.EntityState.Added && !ACSaveChanges())
+                return;
+
+            string secondaryKey = Root.NoManager.GetNewNo(Database, typeof(FacilityLot), FacilityLot.NoColumnName, FacilityLot.FormatNewNo, this);
+            FacilityLot lot = FacilityLot.NewACObject(DatabaseApp, CurrentFacilityCharge, secondaryKey);
+            lot.Material = CurrentFacilityCharge.Material;
+            DatabaseApp.FacilityLot.AddObject(lot);
+            CurrentFacilityCharge.FacilityLot = lot;
+            if (!AccessFacilityLot.NavList.Any(c => c.FacilityLotID == lot.FacilityLotID))
+                AccessFacilityLot.NavList.Add(lot);
+            OnPropertyChanged(nameof(FacilityLotList));
+            OnPropertyChanged(nameof(CurrentFacilityLot));
+            OnPropertyChanged(nameof(CurrentFacilityCharge));
         }
 
         /// <summary>
@@ -2422,7 +2441,7 @@ namespace gip.bso.facility
         /// <returns><c>true</c> if [is enabled new charge no]; otherwise, <c>false</c>.</returns>
         public bool IsEnabledNewChargeNo()
         {
-            return true;
+            return CurrentFacilityCharge != null && CurrentFacilityCharge.Material != null && !HasFCHadAnyStock;
         }
 
         /// <summary>
@@ -2431,7 +2450,17 @@ namespace gip.bso.facility
         [ACMethodCommand(FacilityCharge.ClassName, "en{'New Split No.'}de{'Neue Splitnr.'}", 740, true)]
         public void NewSplitChargeNo()
         {
-            //CurrentBookParamReleaseAndLock.InwardFacilityCharge.FacilityLot.LotNo = FacilityManager.GenerateSplitChargeNo(CurrentBookParamReleaseAndLock.InwardFacilityCharge);
+            FacilityCharge outwardCharge = CurrentBookParamSplit?.OutwardFacilityCharge;
+            if (outwardCharge == null)
+                return;
+
+            int splitNo;
+            if (outwardCharge.FacilityLotID.HasValue)
+                splitNo = (DatabaseApp.FacilityCharge.Where(c => c.FacilityLotID == outwardCharge.FacilityLotID).Max(c => (int?)c.SplitNo) ?? 0) + 1;
+            else
+                splitNo = (DatabaseApp.FacilityCharge.Where(c => c.MaterialID == outwardCharge.MaterialID && c.FacilityID == outwardCharge.FacilityID && !c.NotAvailable).Max(c => (int?)c.SplitNo) ?? 0) + 1;
+            CurrentBookParamSplit.InwardSplitNo = splitNo;
+            OnPropertyChanged(nameof(CurrentBookParamSplit));
         }
 
         /// <summary>
@@ -2440,7 +2469,7 @@ namespace gip.bso.facility
         /// <returns><c>true</c> if [is enabled new split charge no]; otherwise, <c>false</c>.</returns>
         public bool IsEnabledNewSplitChargeNo()
         {
-            return CurrentBookParamReleaseAndLock.InwardFacilityCharge != null;
+            return CurrentBookParamSplit != null && CurrentBookParamSplit.OutwardFacilityCharge != null;
         }
 
 

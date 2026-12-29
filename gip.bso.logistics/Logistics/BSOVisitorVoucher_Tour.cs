@@ -316,7 +316,7 @@ namespace gip.bso.logistics
         #endregion
 
         #region Navigation
-        [ACMethodInteraction(Tourplan.ClassName, "en{'Show Tourplan'}de{'Lieferschein anzeigen'}", 642, false, "SelectedTourplan")]
+        [ACMethodInteraction(Tourplan.ClassName, "en{'Show Tourplan'}de{'Tourplan anzeigen'}", 642, false, "SelectedTourplan")]
         public void NavigateToATourplan()
         {
             if (!IsEnabledNavigateToATourplan())
@@ -329,7 +329,7 @@ namespace gip.bso.logistics
             return SelectedTourplan != null;
         }
 
-        [ACMethodInteraction("UnAssignedTourplan", "en{'Show Tourplan'}de{'Lieferschein anzeigen'}", 643, false, "SelectedUnAssignedTourplan")]
+        [ACMethodInteraction("UnAssignedTourplan", "en{'Show Tourplan'}de{'Tourplan anzeigen'}", 643, false, "SelectedUnAssignedTourplan")]
         public void NavigateToUTourplan()
         {
             if (!IsEnabledNavigateToUTourplan())
@@ -339,7 +339,7 @@ namespace gip.bso.logistics
 
         public bool IsEnabledNavigateToUTourplan()
         {
-            return SelectedUnAssignedPicking != null;
+            return SelectedUnAssignedTourplan != null;
         }
 
         private void NavigateToTourplan(Tourplan Tourplan)

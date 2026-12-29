@@ -1111,9 +1111,9 @@ namespace gip.bso.manufacturing
         #region  #region BSO->ACMethod->Fullfilment
 
         /// <summary>
-        /// Source Property: FilterFullfilmentInOrder
+        /// Source Property: FilterFullfilmentProdOrderPartslist
         /// </summary>
-        [ACMethodInfo(nameof(FilterFullfilmentInOrder), ConstApp.Search, 999)]
+        [ACMethodInfo(nameof(FilterFullfilmentProdOrderPartslist), ConstApp.Search, 999)]
         public void FilterFullfilmentProdOrderPartslist()
         {
             if (!IsEnabledFilterFullfilmentProdOrderPartslist())

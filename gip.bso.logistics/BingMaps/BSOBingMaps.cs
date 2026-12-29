@@ -174,7 +174,7 @@ namespace gip.bso.logistics
             using (BingServices.GeocodeServiceClient client = new BingServices.GeocodeServiceClient("CustomBinding_IGeocodeService"))
             {
                 BingServices.GeocodeRequest request = new BingServices.GeocodeRequest();
-                request.Credentials = new Credentials() { ApplicationId = "AlmItRpXQsVwvgEwCpoGdYGR6wQ-_76rj0XDlTKKptNoNmvQhlwTKkz1FxN_-Tnv" };
+                request.Credentials = new Credentials() { ApplicationId = "REPLACE_WITH_BING_MAPS_CREDENTIAL" };
                 request.Query = address;
                 gip.bso.logistics.BingServices.GeocodeResponse geoCode = client.Geocode(request);
                 var result2 = client.Geocode(request).Results;
@@ -209,7 +209,7 @@ namespace gip.bso.logistics
             using (BingServices.RouteServiceClient client = new BingServices.RouteServiceClient("CustomBinding_IRouteService"))
             {
                 BingServices.RouteRequest request = new BingServices.RouteRequest();
-                request.Credentials = new Credentials() { ApplicationId = "AlmItRpXQsVwvgEwCpoGdYGR6wQ-_76rj0XDlTKKptNoNmvQhlwTKkz1FxN_-Tnv" };
+                request.Credentials = new Credentials() { ApplicationId = "REPLACE_WITH_BING_MAPS_CREDENTIAL" };
                 request.Waypoints = new ObservableCollection<BingServices.Waypoint>();
                 foreach (var waypoint in waypoints)
                 {

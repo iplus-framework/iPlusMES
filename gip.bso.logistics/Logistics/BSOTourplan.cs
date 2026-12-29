@@ -1163,7 +1163,7 @@ namespace gip.bso.logistics
 
             try
             {
-                DeliveryNote deliveryNote = AssignedDeliveryNotes.Where(c => c.DeliveryCompanyAddressID == SelectedInOrderPos.InOrder.DeliveryCompanyAddressID).FirstOrDefault();
+                DeliveryNote deliveryNote = AssignedDeliveryNotes.Where(c => c.DeliveryCompanyAddressID == SelectedOutOrderPos.OutOrder.DeliveryCompanyAddressID).FirstOrDefault();
                 if (deliveryNote == null)
                 {
                     string secondaryKey = Root.NoManager.GetNewNo(Database, typeof(DeliveryNote), DeliveryNote.NoColumnName, DeliveryNote.FormatNewNo, this);

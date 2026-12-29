@@ -337,7 +337,7 @@ namespace gip.bso.logistics
 
         public bool IsEnabledNavigateToUDeliveryNote()
         {
-            return SelectedUnAssignedPicking != null;
+            return SelectedUnAssignedDeliveryNote != null;
         }
 
         private void NavigateToDeliveryNote(DeliveryNote deliveryNote)

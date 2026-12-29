@@ -215,7 +215,7 @@ namespace gip.bso.facility
         public void InOrderPosInwardMovement()
         {
             if (!PreExecute("InOrderPosInwardMovement")) return;
-            //TODO: CurrentBookingParameter.BookingType = ACFacilityManager.DefaultMDFacilityBookingType(MDFacilityBookingType.FacitlityBookingType.InOrderPosInwardMovement);
+            CurrentBookingParameter.BookingType = GlobalApp.FacilityBookingType.InOrderPosInwardMovement;
             ACFacilityManager.BookFacility(CurrentBookingParameter, this.DatabaseApp);
             PostExecute("InOrderPosInwardMovement");
         }
@@ -238,7 +238,7 @@ namespace gip.bso.facility
         public void InOrderPosActivate()
         {
             if (!PreExecute("InOrderPosActivate")) return;
-            //TODO: CurrentBookingParameter.BookingType = ACFacilityManager.DefaultMDFacilityBookingType(MDFacilityBookingType.FacitlityBookingType.InOrderPosActivate);
+            CurrentBookingParameter.BookingType = GlobalApp.FacilityBookingType.InOrderPosActivate;
             ACFacilityManager.BookFacility(CurrentBookingParameter, this.DatabaseApp);
             PostExecute("InOrderPosActivate");
         }

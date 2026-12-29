@@ -382,7 +382,9 @@ namespace gip.bso.purchasing
         {
             get
             {
-                return null;
+                if (CurrentInRequest == null)
+                    return null;
+                return CurrentInRequest.BillingCompanyAddress ?? CurrentInRequest.DeliveryCompanyAddress;
             }
         }
 

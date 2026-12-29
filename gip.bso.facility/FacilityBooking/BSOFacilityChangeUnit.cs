@@ -221,7 +221,7 @@ namespace gip.bso.facility
         public void ChangeUnit()
         {
             if (!PreExecute("ChangeUnit")) return;
-            //TODO: CurrentBookingParameter.BookingType = ACFacilityManager.DefaultMDFacilityBookingType(MDFacilityBookingType.FacitlityBookingType.ChangeStorageUnit);
+            CurrentBookingParameter.BookingType = GlobalApp.FacilityBookingType.ChangeStorageUnit;
             ACFacilityManager.BookFacility(CurrentBookingParameter, this.DatabaseApp);
             PostExecute("ChangeUnit");
         }

@@ -538,7 +538,7 @@ namespace gip.mes.maintenance
                 }
 
                 _SelectedVBGroup = value;
-                OnPropertyChanged(nameof(SelectedVBUser));
+                OnPropertyChanged(nameof(SelectedVBGroup));
             }
         }
 
@@ -586,7 +586,7 @@ namespace gip.mes.maintenance
             {
                 if (_CompanyList == null)
                 {
-                    using (ACMonitor.Lock(DatabaseApp.ContextIPlus.QueryLock_1X000))
+                    using (ACMonitor.Lock(DatabaseApp.QueryLock_1X000))
                     {
                         _CompanyList = DatabaseApp.Company.OrderBy(c => c.CompanyName).ToArray();
                     }
@@ -826,9 +826,12 @@ namespace gip.mes.maintenance
         public List<core.datamodel.ACClassProperty> FindACClassProperties(core.datamodel.ACClass acClass)
         {
             List<core.datamodel.ACClassProperty> tempList = new List<core.datamodel.ACClassProperty>();
+            if (acClass == null || CurrentFilterMode == null || CurrentFilterMode.Value == null)
+                return tempList;
             core.datamodel.ACClass tempACClass = acClass;
+            string filterMode = CurrentFilterMode.Value.ToString();
 
-            if (CurrentFilterMode.Value.ToString() == "Group")
+            if (filterMode == "Group")
             {
                 while (tempACClass != null)
                 {
@@ -836,7 +839,9 @@ namespace gip.mes.maintenance
                                                                                                         && !c.IsStatic
                                                                                                         && c.ACGroup.Equals(ACClassPropertyFilter, StringComparison.OrdinalIgnoreCase)
                                                                                                         && (MaintACClassPropertyList == null
-                                                                                                            || !MaintACClassPropertyList.Any(x => c.ACIdentifier == x.ACClassProperty.ACIdentifier
+                                                                                                            || !MaintACClassPropertyList.Any(x => x.ACClassProperty != null
+                                                                                                                                                 && x.MaintACClassProperty != null
+                                                                                                                                                 && c.ACIdentifier == x.ACClassProperty.ACIdentifier
                                                                                                                                                  && x.MaintACClassProperty.IsActive)));
                     if (properties != null)
                     {
@@ -845,7 +850,7 @@ namespace gip.mes.maintenance
                     tempACClass = tempACClass.ACClass1_BasedOnACClass;
                 }
             }
-            else if (CurrentFilterMode.Value.ToString() == "PropertyName")
+            else if (filterMode == "PropertyName")
             {
                 while (tempACClass != null)
                 {
@@ -853,7 +858,9 @@ namespace gip.mes.maintenance
                                                                                                             && ((!String.IsNullOrEmpty(c.ACIdentifier) && c.ACIdentifier.Equals(ACClassPropertyFilter, StringComparison.OrdinalIgnoreCase))
                                                                                                                 || (!String.IsNullOrEmpty(c.ACCaption) && c.ACCaption.Equals(ACClassPropertyFilter, StringComparison.OrdinalIgnoreCase)))
                                                                                                             && (MaintACClassPropertyList == null
-                                                                                                                || !MaintACClassPropertyList.Any(x => c.ACIdentifier == x.ACClassProperty.ACIdentifier
+                                                                                                                || !MaintACClassPropertyList.Any(x => x.ACClassProperty != null
+                                                                                                                                                        && x.MaintACClassProperty != null
+                                                                                                                                                        && c.ACIdentifier == x.ACClassProperty.ACIdentifier
                                                                                                                                                         && x.MaintACClassProperty.IsActive)));
                     if (properties != null)
                     {
@@ -876,7 +883,12 @@ namespace gip.mes.maintenance
         [ACMethodInfo("", "en{'Search'}de{'Suchen'}", 999)]
         public void SearchProperties()
         {
-            core.datamodel.ACClass tempACClass = CurrentMaintOrder.MaintACClass?.VBiACClass.FromIPlusContext<core.datamodel.ACClass>(Database.ContextIPlus);
+            if (!IsEnabledSearchProperties() || CurrentMaintOrder == null || CurrentMaintOrder.MaintACClass == null)
+            {
+                ACClassPropertyList = null;
+                return;
+            }
+            core.datamodel.ACClass tempACClass = CurrentMaintOrder.MaintACClass.VBiACClass?.FromIPlusContext<core.datamodel.ACClass>(Database.ContextIPlus);
             if (tempACClass != null)
                 ACClassPropertyList = FindACClassProperties(tempACClass);
             else
@@ -900,9 +912,11 @@ namespace gip.mes.maintenance
         [ACMethodInfo("", "", 999)]
         public void AddPropertyToMaintACClass()
         {
-            MaintACClass maintACClass = CurrentMaintOrder?.MaintACClass;
+            if (!IsEnabledAddPropertyToMaintACClass() || CurrentMaintOrder == null || CurrentMaintOrder.MaintACClass == null || SelectedACClassProperty == null)
+                return;
+            MaintACClass maintACClass = CurrentMaintOrder.MaintACClass;
 
-            MaintACClassProperty maintACClassProperty = maintACClass.MaintACClassProperty_MaintACClass.FirstOrDefault(c => c.VBiACClassProperty.ACIdentifier == SelectedACClassProperty.ACIdentifier);
+            MaintACClassProperty maintACClassProperty = maintACClass.MaintACClassProperty_MaintACClass.FirstOrDefault(c => c.VBiACClassProperty != null && c.VBiACClassProperty.ACIdentifier == SelectedACClassProperty.ACIdentifier);
             if (maintACClassProperty == null)
             {
                 maintACClassProperty = MaintACClassProperty.NewACObject(DatabaseApp, maintACClass);
@@ -912,17 +926,19 @@ namespace gip.mes.maintenance
             maintACClassProperty.IsActive = true;
             if (MaintACClassPropertyList == null)
                 MaintACClassPropertyList = new List<MaintACClassPropertyWrapper>();
-            MaintACClassPropertyList.Add(new MaintACClassPropertyWrapper() { MaintACClassProperty = maintACClassProperty, ACClassProperty = SelectedACClassProperty });
+            if (!MaintACClassPropertyList.Any(c => c.MaintACClassProperty == maintACClassProperty))
+                MaintACClassPropertyList.Add(new MaintACClassPropertyWrapper() { MaintACClassProperty = maintACClassProperty, ACClassProperty = SelectedACClassProperty });
             MaintACClassPropertyList = MaintACClassPropertyList.ToList();
-            ACClassPropertyList.Remove(SelectedACClassProperty);
-            ACClassPropertyList = ACClassPropertyList.ToList();
+            if (ACClassPropertyList != null)
+            {
+                ACClassPropertyList.Remove(SelectedACClassProperty);
+                ACClassPropertyList = ACClassPropertyList.ToList();
+            }
         }
 
         public bool IsEnabledAddPropertyToMaintACClass()
         {
-            if (SelectedACClassProperty != null)
-                return true;
-            return false;
+            return SelectedACClassProperty != null && CurrentMaintOrder != null && CurrentMaintOrder.MaintACClass != null;
         }
 
         /// <summary>
@@ -934,18 +950,25 @@ namespace gip.mes.maintenance
         [ACMethodInfo("", "", 999)]
         public void RemovePropertyFromMaintACClass()
         {
-            CurrentMaintACClassProperty.MaintACClassProperty.IsActive = false;
-            ACClassPropertyList.Add(CurrentMaintACClassProperty.ACClassProperty);
-            MaintACClassPropertyList.Remove(CurrentMaintACClassProperty);
-            MaintACClassPropertyList = MaintACClassPropertyList.ToList();
+            if (!IsEnabledRemovePropertyFromMaintACClass() || CurrentMaintACClassProperty == null)
+                return;
+            if (CurrentMaintACClassProperty.MaintACClassProperty != null)
+                CurrentMaintACClassProperty.MaintACClassProperty.IsActive = false;
+            if (ACClassPropertyList == null)
+                ACClassPropertyList = new List<core.datamodel.ACClassProperty>();
+            if (CurrentMaintACClassProperty.ACClassProperty != null && !ACClassPropertyList.Contains(CurrentMaintACClassProperty.ACClassProperty))
+                ACClassPropertyList.Add(CurrentMaintACClassProperty.ACClassProperty);
+            if (MaintACClassPropertyList != null)
+                MaintACClassPropertyList.Remove(CurrentMaintACClassProperty);
+            if (MaintACClassPropertyList != null)
+                MaintACClassPropertyList = MaintACClassPropertyList.ToList();
             ACClassPropertyList = ACClassPropertyList.ToList();
+            CurrentMaintACClassProperty = null;
         }
 
         public bool IsEnabledRemovePropertyFromMaintACClass()
         {
-            if (CurrentMaintACClassProperty != null)
-                return true;
-            return false;
+            return CurrentMaintACClassProperty != null;
         }
 
         #endregion
@@ -974,8 +997,12 @@ namespace gip.mes.maintenance
         [ACMethodInfo("", "en{'Add performer'}de{'Darsteller hinzufügen'}", 9999, true)]
         public void AddNewMaintAssignment()
         {
+            if (!IsEnabledAddNewMaintAssignment() || CurrentMaintOrder == null)
+                return;
             SelectedMaintOrderAssignment = MaintOrderAssignment.NewACObject(DatabaseApp, CurrentMaintOrder);
-
+            DatabaseApp.MaintOrderAssignment.AddObject(SelectedMaintOrderAssignment);
+            if (!CurrentMaintOrder.MaintOrderAssignment_MaintOrder.Contains(SelectedMaintOrderAssignment))
+                CurrentMaintOrder.MaintOrderAssignment_MaintOrder.Add(SelectedMaintOrderAssignment);
             List<MaintOrderAssignment> tempList = CurrentMaintOrder.MaintOrderAssignment_MaintOrder.ToList();
 
             MaintOrderAssignmentList = tempList;
@@ -998,17 +1025,26 @@ namespace gip.mes.maintenance
 
         public bool IsEnabledAddNewMaintAssignment()
         {
-            if (SelectedVBUser == null && SelectedVBGroup == null && SelectedCompany == null)
-                return false;
-
-            return true;
+            return CurrentMaintOrder != null
+                && (SelectedVBUser != null || SelectedVBGroup != null || SelectedCompany != null);
         }
 
         [ACMethodInfo("", "en{'Remove performer'}de{'Darsteller entfernen'}", 9999, true)]
         public void RemoveMaintAssignment()
         {
-            MaintOrderAssignmentList.Remove(SelectedMaintOrderAssignment);
-            SelectedMaintOrderAssignment.DeleteACObject(DatabaseApp, true);
+            if (!IsEnabledRemoveMaintAssignment() || MaintOrderAssignmentList == null)
+                return;
+            MaintOrderAssignment assignment = SelectedMaintOrderAssignment;
+            MaintOrderAssignmentList.Remove(assignment);
+            Msg msg = assignment.DeleteACObject(DatabaseApp, true);
+            if (msg != null)
+            {
+                MaintOrderAssignmentList.Add(assignment);
+                Messages.Msg(msg);
+                return;
+            }
+            if (CurrentMaintOrder != null && CurrentMaintOrder.MaintOrderAssignment_MaintOrder.Contains(assignment))
+                CurrentMaintOrder.MaintOrderAssignment_MaintOrder.Remove(assignment);
             MaintOrderAssignmentList = MaintOrderAssignmentList.ToList();
 
             SelectedMaintOrderAssignment = null;
@@ -1135,14 +1171,9 @@ namespace gip.mes.maintenance
         [ACMethodInfo("", "", 999, true)]
         public void CheckIcons(ACClassInfoWithItems items, bool recursive = true)
         {
-            //if (MaintRules.Any())
-            //{
-            //    CheckConfigRuleMarks(items, MaintRules, recursive);
-            //}
-            //else
-            //{
-            //    ClearConfigRuleMarks(items);
-            //}
+            if (items == null)
+                return;
+            ClearConfigRuleMarks(items, recursive);
         }
 
         private Global.ConfigIconState CheckConfigRuleMarks(ACClassInfoWithItems items, IEnumerable<MaintACClass> maintconfigs, bool recursive = true)
@@ -1200,13 +1231,17 @@ namespace gip.mes.maintenance
             return iconState;
         }
 
-        private void ClearConfigRuleMarks(ACClassInfoWithItems items)
+        private void ClearConfigRuleMarks(ACClassInfoWithItems items, bool recursive = true)
         {
+            if (items == null)
+                return;
             items.IconState = Global.ConfigIconState.NoConfig;
+            if (!recursive || items.Items == null)
+                return;
             foreach (ACClassInfoWithItems item in items.Items)
             {
                 item.IconState = Global.ConfigIconState.NoConfig;
-                ClearConfigRuleMarks(item);
+                ClearConfigRuleMarks(item, recursive);
             }
         }
 
@@ -1326,6 +1361,24 @@ namespace gip.mes.maintenance
                 case nameof(AddNewTask):
                 case nameof(RemoveTask):
                     return new string[] { nameof(InitState) };
+                #endregion
+
+                #region Property and assignment buttons
+                case nameof(SearchProperties):
+                case nameof(IsEnabledSearchProperties):
+                    return new string[] { nameof(CurrentMaintOrder) };
+                case nameof(AddPropertyToMaintACClass):
+                case nameof(IsEnabledAddPropertyToMaintACClass):
+                    return new string[] { nameof(CurrentMaintOrder), nameof(SelectedACClassProperty) };
+                case nameof(RemovePropertyFromMaintACClass):
+                case nameof(IsEnabledRemovePropertyFromMaintACClass):
+                    return new string[] { nameof(CurrentMaintACClassProperty) };
+                case nameof(AddNewMaintAssignment):
+                case nameof(IsEnabledAddNewMaintAssignment):
+                    return new string[] { nameof(CurrentMaintOrder), nameof(SelectedVBUser), nameof(SelectedVBGroup), nameof(SelectedCompany) };
+                case nameof(RemoveMaintAssignment):
+                case nameof(IsEnabledRemoveMaintAssignment):
+                    return new string[] { nameof(SelectedMaintOrderAssignment) };
                 #endregion
 
                 #region Task Documentation
